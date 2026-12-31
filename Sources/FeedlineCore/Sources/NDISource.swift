@@ -1,0 +1,102 @@
+import CSystem
+import Foundation
+import Metal
+
+/// The NDI runtime, when it is installed on this Mac.
+public final class NDIRuntime {
+    public static let shared = NDIRuntime()
+
+    let createReceiver: ndi_receive_create_fn
+    let destroyReceiver: ndi_destroy_fn
+    let capture: ndi_receive_capture_fn
+    let free: ndi_receive_free_fn
+    private let findSources: ndi_find_sources_fn
+    private let finder: UnsafeMutableRawPointer
+    private let lock = NSLock()
+
+    private init?() {
+        let environment = ProcessInfo.processInfo.environment
+        let folders = ["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5"].compactMap { environment[$0] }
+            + ["/usr/local/lib", "/Library/NDI SDK for Apple/lib/macOS"]
+        guard let library = folders.lazy.compactMap({ dlopen("\($0)/libndi.dylib", RTLD_NOW) }).first else { return nil }
+        func load<T>(_ name: String, _ type: T.Type) -> T? { dlsym(library, name).map { unsafeBitCast($0, to: type) } }
+        guard let initialize = load("NDIlib_initialize", ndi_initialize_fn.self), initialize(),
+              let createFinder = load("NDIlib_find_create_v2", ndi_find_create_fn.self),
+              let findSources = load("NDIlib_find_get_current_sources", ndi_find_sources_fn.self),
+              let createReceiver = load("NDIlib_recv_create_v3", ndi_receive_create_fn.self),
+              let destroyReceiver = load("NDIlib_recv_destroy", ndi_destroy_fn.self),
+              let capture = load("NDIlib_recv_capture_v2", ndi_receive_capture_fn.self),
+              let free = load("NDIlib_recv_free_video_v2", ndi_receive_free_fn.self) else { return nil }
+        var settings = ndi_find_settings(show_local: true, groups: nil, extra_ips: nil)
+        guard let finder = createFinder(&settings) else { return nil }
+        self.finder = finder
+        self.findSources = findSources
+        self.createReceiver = createReceiver
+        self.destroyReceiver = destroyReceiver
+        self.capture = capture
+        self.free = free
+    }
+
+    public func sources() -> [String] {
+        lock.withLock {
+            var count: UInt32 = 0
+            guard let list = findSources(finder, &count) else { return [] }
+            return (0..<Int(count)).compactMap { list[$0].name.map { String(cString: $0) } }
+        }
+    }
+}
+
+public final class NDISource: VideoSource {
+    private let lock = NSLock()
+    private var running = false
+
+    public override func refresh() {
+        guard let runtime = NDIRuntime.shared, case .ndi(let name) = kind, lock.withLock({
+            defer { running = true }
+            return !running
+        }) else { return }
+        let thread = Thread { [weak self] in Self.receive(name, runtime) { self } }
+        thread.name = "Feedline NDI"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    public override func stop() {
+        lock.withLock { running = false }
+        super.stop()
+    }
+
+    private static func receive(_ name: String, _ runtime: NDIRuntime, source: () -> NDISource?) {
+        let receiver = name.withCString { name in
+            "Feedline".withCString { own in
+                var settings = ndi_receive_settings(source: ndi_source(name: name, address: nil), color_format: 0,
+                                                    bandwidth: 100, allow_fields: false, name: own)
+                return runtime.createReceiver(&settings)
+            }
+        }
+        guard let receiver else { source()?.stop(); return }
+        defer { runtime.destroyReceiver(receiver) }
+        var textures: [MTLTexture] = []
+        var next = 0
+        var silent = 0
+        while let source = source(), source.lock.withLock({ source.running }) {
+            var video = ndi_video()
+            guard runtime.capture(receiver, &video, nil, nil, 100) == 1, let data = video.data else {
+                silent += 1
+                if silent == 20 { source.publish(nil) }
+                continue
+            }
+            silent = 0
+            if textures.first?.width != Int(video.width) || textures.first?.height != Int(video.height) {
+                let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(video.width), height: Int(video.height), mipmapped: false)
+                textures = (0..<4).compactMap { _ in GPU.device.makeTexture(descriptor: descriptor) }
+            }
+            let texture = textures[next % textures.count]
+            next += 1
+            texture.replace(region: MTLRegionMake2D(0, 0, Int(video.width), Int(video.height)), mipmapLevel: 0,
+                            withBytes: data, bytesPerRow: Int(video.stride))
+            runtime.free(receiver, &video)
+            source.publish(SourceFrame(color: texture, time: HostTime.now))
+        }
+    }
+}

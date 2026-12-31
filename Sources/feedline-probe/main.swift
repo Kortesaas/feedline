@@ -1,0 +1,152 @@
+import AVFoundation
+import FeedlineCore
+import Foundation
+import ScreenCaptureKit
+
+// A command-line tool for testing without the app.
+let usage = """
+feedline-probe --list                      show the sources on this Mac
+feedline-probe --serve-syphon [--seconds n]  publish the test pattern over Syphon
+feedline-probe <bridge> [options]          send a picture and print what the bridge reports
+feedline-probe --dry [options]             the same without sending
+
+  --source <n>       a source from --list, default is the test pattern
+  --noise            random pixels, the hardest picture to compress
+  --seconds <n>      --rate <60|59.94|50|30|25>   --mbit <n>
+  --latency <ms>     SRT buffer to ask for
+  --lead <ms>        presentation time ahead of the stream clock
+  --label <text>     text in the test pattern
+"""
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let arguments = Array(CommandLine.arguments.dropFirst())
+func has(_ name: String) -> Bool { arguments.contains(name) }
+func value(_ name: String) -> String? {
+    guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }
+    return arguments[i + 1]
+}
+func number(_ name: String) -> Double? { value(name).flatMap(Double.init) }
+/// Waits while the main run loop keeps running, which Syphon and the extra display need.
+func wait(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+
+guard let first = arguments.first else { print(usage); exit(2) }
+
+func listSources() -> [(String, SourceKind)] {
+    _ = SyphonSource.servers()
+    _ = NDIRuntime.shared
+    wait(1)
+    var list: [(String, SourceKind)] = [("Test pattern", .bars)]
+    for screen in NSScreen.screens {
+        if let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 { list.append(("Display: \(screen.localizedName)", .display(id: id))) }
+    }
+    list.append(("Extra display", .extraDisplay))
+    list += SyphonSource.servers().map { ("Syphon: \($0.app) – \($0.name)", .syphon(app: $0.app, name: $0.name)) }
+    list += CameraSource.devices().map { ("Camera: \($0.localizedName)", .camera(id: $0.uniqueID)) }
+    list += (NDIRuntime.shared?.sources() ?? []).map { ("NDI: \($0)", .ndi(name: $0)) }
+    return list
+}
+
+if first == "--list" {
+    print("Screen recording allowed:", CGPreflightScreenCaptureAccess() ? "yes" : "no",
+          "  Camera allowed:", AVCaptureDevice.authorizationStatus(for: .video) == .authorized ? "yes" : "no",
+          "  NDI runtime:", NDIRuntime.shared == nil ? "not installed" : "found")
+    for (index, item) in listSources().enumerated() { print(index, item.0) }
+    exit(0)
+}
+
+let seconds = number("--seconds") ?? 10
+let pattern = TestPattern()
+pattern.label = value("--label")
+
+if first == "--serve-syphon" {
+    let server = SyphonPattern()
+    let clock = FrameClock(format: .p60) { time in
+        if let frame = pattern.frame(at: time) { server.publish(frame) }
+    }
+    clock.start()
+    wait(seconds)
+    clock.stop()
+    server.stop()
+    exit(0)
+}
+
+let formats: [String: VideoFormat] = ["59.94": .p5994, "50": .p50, "30": .p30, "25": .p25]
+var settings = BridgeStream.Settings()
+settings.encoder = .init(format: formats[value("--rate") ?? ""] ?? .p60, bitrate: Int(number("--mbit") ?? 30) * 1_000_000)
+settings.presentationLead = number("--lead") ?? 0
+settings.latency = Int32(number("--latency") ?? 0)
+
+var source: VideoSource = has("--noise") ? Noise() : pattern
+if let index = value("--source").flatMap(Int.init), index > 0 {
+    let list = listSources()
+    guard index < list.count else { print("no source \(index)"); exit(2) }
+    print("source:", list[index].0)
+    source = VideoSource.make(list[index].1)
+    source.refresh()
+    source.isLive = true
+    wait(2.5)
+    if !source.hasPicture { print("the source has no picture yet") }
+}
+
+let control = first.hasPrefix("--") ? nil : BridgeControl(host: first)
+var lastState: [String: String] = [:]
+control?.onStatus = { status in
+    guard let status else { print("bridge: not reachable"); return }
+    guard let state = status.fields["STREAM STATE"], state["Status"] != lastState["Status"] || state["Video Mode"] != lastState["Video Mode"] else { return }
+    lastState = state
+    print("bridge:", state["Status"] ?? "", state["Status"] == "Streaming" ? state["Video Mode"] ?? "" : "")
+}
+control?.start()
+wait(0.5)
+
+let compositor = try Compositor()
+var stream: BridgeStream?
+if control != nil {
+    do { stream = try BridgeStream(host: first, settings: settings) } catch { print("could not connect:", error.localizedDescription); exit(1) }
+}
+
+final class Meter {
+    private let lock = NSLock()
+    private var ages: [Double] = [], mixing: [Double] = [], last: UInt64 = 0, fresh = 0
+    func add(_ frame: SourceFrame, tick: UInt64) {
+        let now = HostTime.now
+        lock.withLock {
+            mixing.append(Double(now - tick) / 1e6)
+            guard frame.time > last else { return }
+            last = frame.time
+            fresh += 1
+            ages.append(Double(now - frame.time) / 1e6)
+        }
+    }
+    func line() -> String {
+        lock.withLock {
+            defer { ages = []; mixing = []; fresh = 0 }
+            func middle(_ list: [Double]) -> Double { list.isEmpty ? 0 : list.sorted()[list.count / 2] }
+            return String(format: "new pictures %3d/s  age when mixed %4.1f ms  mixing %3.1f ms", fresh, middle(ages), middle(mixing))
+        }
+    }
+}
+let meter = Meter()
+let clock = FrameClock(format: settings.encoder.format) { time in
+    guard let frame = source.frame(at: time), let picture = compositor.compose(to: frame) else { return }
+    meter.add(frame, tick: time)
+    stream?.submit(picture, time: time, sourceTime: frame.time)
+}
+source.addListener(meter) { clock.sourceFrameArrived(at: $0) }
+clock.start()
+for _ in 0..<Int(seconds) {
+    wait(1)
+    var line = meter.line()
+    if let stream {
+        let s = stream.statistics()
+        line += String(format: "  | %.1f fps  %.1f Mb/s  drawn-to-network %.1f ms  rtt %.2f ms  buffer %d ms  lost %d", s.framesPerSecond, s.megabitsPerSecond,
+                       s.delay, s.transport.roundTrip, s.transport.receiverBuffer, s.transport.retransmitted + s.transport.dropped)
+        if !stream.isConnected { print("disconnected"); break }
+    }
+    print(line)
+}
+clock.stop()
+source.stop()
+wait(0.1)
+stream?.close()
+wait(control == nil ? 0 : 1.5)

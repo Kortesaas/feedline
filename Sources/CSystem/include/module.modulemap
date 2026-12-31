@@ -1,0 +1,5 @@
+module CSystem {
+  header "VirtualDisplay.h"
+  header "NDI.h"
+  export *
+}

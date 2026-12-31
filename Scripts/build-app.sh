@@ -1,0 +1,38 @@
+#!/bin/zsh
+# Builds build/Feedline.app with everything it needs inside.
+set -euo pipefail
+cd "${0:A:h}/.."
+
+swift build -c release --product Feedline
+app=build/Feedline.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
+cp "$(swift build -c release --show-bin-path)/Feedline" "$app/Contents/MacOS/"
+cp Resources/Info.plist "$app/Contents/"
+[[ -f Resources/Feedline.icns ]] || swift Scripts/make-icon.swift Resources/Feedline.icns
+cp Resources/Feedline.icns "$app/Contents/Resources/"
+cp LICENSE THIRD-PARTY.md "$app/Contents/Resources/" 2>/dev/null || true
+
+# Copies Homebrew libraries into the app and points the binaries at the copies.
+bundle() {
+  local binary=$1 library name
+  for library in ${(f)"$(otool -L "$binary" | awk 'NR > 1 && $1 ~ /^\/(opt\/homebrew|usr\/local)\// { print $1 }')"}; do
+    [[ -n $library ]] || continue
+    name=${library:t}
+    if [[ ! -f $app/Contents/Frameworks/$name ]]; then
+      cp -L "$library" "$app/Contents/Frameworks/$name"
+      chmod u+w "$app/Contents/Frameworks/$name"
+      install_name_tool -id "@rpath/$name" "$app/Contents/Frameworks/$name" 2>/dev/null
+      bundle "$app/Contents/Frameworks/$name"
+    fi
+    install_name_tool -change "$library" "@rpath/$name" "$binary" 2>/dev/null
+  done
+}
+bundle "$app/Contents/MacOS/Feedline"
+install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/Feedline" 2>/dev/null
+
+identity=${FEEDLINE_SIGN_IDENTITY:--}
+for library in "$app"/Contents/Frameworks/*.dylib(N); do codesign --force --sign "$identity" "$library"; done
+codesign --force --sign "$identity" "$app"
+codesign --verify --deep --strict "$app"
+echo "$app"
