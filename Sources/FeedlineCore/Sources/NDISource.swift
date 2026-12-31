@@ -90,23 +90,27 @@ public final class NDISource: VideoSource {
         var next = 0
         var silent = 0
         while let source = source(), source.lock.withLock({ source.running }) {
-            var video = ndi_video()
-            guard runtime.capture(receiver, &video, nil, nil, 100) == 1, let data = video.data else {
-                silent += 1
-                if silent == 20 { source.publish(nil) }
-                continue
+            autoreleasepool {
+                var video = ndi_video()
+                guard runtime.capture(receiver, &video, nil, nil, 100) == 1, let data = video.data else {
+                    silent += 1
+                    if silent == 20 { source.publish(nil) }
+                    return
+                }
+                silent = 0
+                guard video.width > 0, video.height > 0, video.width <= 16384, video.height <= 16384 else { runtime.free(receiver, &video); return }
+                if textures.first?.width != Int(video.width) || textures.first?.height != Int(video.height) {
+                    let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(video.width), height: Int(video.height), mipmapped: false)
+                    textures = (0..<4).compactMap { _ in GPU.device.makeTexture(descriptor: descriptor) }
+                }
+                guard !textures.isEmpty else { runtime.free(receiver, &video); return }
+                let texture = textures[next % textures.count]
+                next += 1
+                texture.replace(region: MTLRegionMake2D(0, 0, Int(video.width), Int(video.height)), mipmapLevel: 0,
+                                withBytes: data, bytesPerRow: Int(video.stride))
+                runtime.free(receiver, &video)
+                source.publish(SourceFrame(color: texture, time: HostTime.now))
             }
-            silent = 0
-            if textures.first?.width != Int(video.width) || textures.first?.height != Int(video.height) {
-                let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(video.width), height: Int(video.height), mipmapped: false)
-                textures = (0..<4).compactMap { _ in GPU.device.makeTexture(descriptor: descriptor) }
-            }
-            let texture = textures[next % textures.count]
-            next += 1
-            texture.replace(region: MTLRegionMake2D(0, 0, Int(video.width), Int(video.height)), mipmapLevel: 0,
-                            withBytes: data, bytesPerRow: Int(video.stride))
-            runtime.free(receiver, &video)
-            source.publish(SourceFrame(color: texture, time: HostTime.now))
         }
     }
 }

@@ -16,8 +16,10 @@ let package = Package(
         .target(name: "CSyphon", exclude: ["LICENSE.txt"], cSettings: [.headerSearchPath("include/Syphon"), .define("SYPHONLOG(...)", to: "")],
                 linkerSettings: [.linkedFramework("Cocoa"), .linkedFramework("IOSurface"), .linkedFramework("Metal")]),
         .target(name: "FeedlineCore", dependencies: ["CSRT", "CX264", "CSystem", "CSyphon"]),
-        .executableTarget(name: "feedline-probe", dependencies: ["FeedlineCore"]),
+        .target(name: "BridgeSimulator", dependencies: ["FeedlineCore", "CSRT"]),
+        .executableTarget(name: "feedline-probe", dependencies: ["FeedlineCore", "BridgeSimulator"]),
         .executableTarget(name: "Feedline", dependencies: ["FeedlineCore"]),
-        .testTarget(name: "FeedlineCoreTests", dependencies: ["FeedlineCore", "CSyphon", "CSystem"]),
+        .testTarget(name: "FeedlineCoreTests", dependencies: ["FeedlineCore", "BridgeSimulator", "CSyphon", "CSystem"]),
+        .testTarget(name: "FeedlineTests", dependencies: ["Feedline", "FeedlineCore", "BridgeSimulator"]),
     ]
 )

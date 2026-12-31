@@ -8,7 +8,7 @@ public final class ScreenSource: VideoSource, @unchecked Sendable {
     private var stream: SCStream?
     private var receiver: Receiver?
     private var extraDisplay: ExtraDisplay?
-    private var isStarting = false
+    private var startedAt: UInt64?
     private var isStopped = false
 
     public override var isLive: Bool {
@@ -20,9 +20,20 @@ public final class ScreenSource: VideoSource, @unchecked Sendable {
 
     public override func refresh() {
         work.async {
-            guard self.stream == nil, !self.isStarting, !self.isStopped, CGPreflightScreenCaptureAccess() else { return }
-            self.isStarting = true
-            Task { await self.connect() }
+            guard self.stream == nil, !self.isStopped, CGPreflightScreenCaptureAccess() else { return }
+            // macOS sometimes never answers, so an old attempt doesn't block a new one for ever.
+            let now = HostTime.now
+            if let started = self.startedAt, now < started + 15_000_000_000 { return }
+            self.startedAt = now
+            Task { await self.connect(now) }
+        }
+    }
+
+    public override func reconnect() {
+        work.async {
+            if self.stream != nil { self.disconnect() }
+            self.startedAt = nil
+            self.refresh()
         }
     }
 
@@ -34,7 +45,7 @@ public final class ScreenSource: VideoSource, @unchecked Sendable {
         }
     }
 
-    private func connect() async {
+    private func connect(_ attempt: UInt64) async {
         if kind == .extraDisplay && work.sync(execute: { extraDisplay }) == nil {
             let display = await MainActor.run { ExtraDisplay() }
             work.sync { extraDisplay = display }
@@ -42,8 +53,9 @@ public final class ScreenSource: VideoSource, @unchecked Sendable {
         }
         let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         work.async {
-            defer { self.isStarting = false }
-            guard !self.isStopped, let content, let filter = self.filter(content) else { return }
+            guard self.startedAt == attempt else { return }
+            self.startedAt = nil
+            guard self.stream == nil, !self.isStopped, let content, let filter = self.filter(content) else { return }
             let receiver = Receiver(source: self)
             let stream = SCStream(filter: filter, configuration: self.configuration(), delegate: receiver)
             do { try stream.addStreamOutput(receiver, type: .screen, sampleHandlerQueue: self.work) } catch { return }
@@ -56,6 +68,7 @@ public final class ScreenSource: VideoSource, @unchecked Sendable {
     }
 
     fileprivate func disconnect() {
+        Log.source.notice("Screen capture ended")
         stream?.stopCapture { _ in }
         stream = nil
         receiver = nil

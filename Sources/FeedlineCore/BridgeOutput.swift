@@ -12,6 +12,7 @@ public final class BridgeOutput {
     public struct Settings: Equatable, Codable, Sendable {
         public var format = VideoFormat.p60
         public var megabits = 30
+        public static let rates = [45, 30, 20, 12]
         public init() {}
     }
 
@@ -23,17 +24,21 @@ public final class BridgeOutput {
 
     private var source: VideoSource?
     private var previous: VideoSource?
+    private var spare: VideoSource?
     private var mix = Ramp(value: 1)
     private var level = Ramp(value: 1)
     private var picture: SourceFrame?
 
     private var stream: BridgeStream?
     private var host: String?
+    private let port: UInt16
+    private var adapter: String?
     private var state = State.off
     public var onState: ((State) -> Void)?
 
-    public init(settings: Settings) throws {
+    public init(settings: Settings, port: UInt16 = 1935) throws {
         self.settings = settings
+        self.port = port
         compositor = try Compositor()
     }
 
@@ -58,6 +63,9 @@ public final class BridgeOutput {
             self.lock.withLock { self.clock }?.sourceFrameArrived(at: time)
         }
     }
+
+    /// Shown at once when the source has no picture, for as long as that lasts.
+    public func fallBack(to source: VideoSource?) { lock.withLock { spare = source } }
 
     public func setBlack(_ black: Bool, duration: Double) {
         lock.withLock { level = Ramp(from: level.value(at: HostTime.now), to: black ? 0 : 1, duration: duration) }
@@ -86,11 +94,15 @@ public final class BridgeOutput {
     }
 
     private func tick(_ time: UInt64) {
-        let (from, to, mixing, brightness, stream) = lock.withLock {
-            (previous, source, mix.value(at: time), level.value(at: time), self.stream)
+        let (from, to, spare, mixing, brightness, stream) = lock.withLock {
+            (previous, source, self.spare, mix.value(at: time), level.value(at: time), self.stream)
         }
-        let newest = to?.frame(at: time)
-        let old = mixing < 1 ? from?.frame(at: time) : nil
+        func newestPicture(_ source: VideoSource?) -> SourceFrame? {
+            guard let source else { return nil }
+            return source.frame(at: time) ?? spare?.frame(at: time)
+        }
+        let newest = newestPicture(to)
+        let old = mixing < 1 ? newestPicture(from) : nil
         guard let output = compositor.compose(from: old, to: newest, mix: mixing, level: brightness) else { return }
         if let stream {
             stream.submit(output, time: time, sourceTime: newest.map { $0.time })
@@ -103,10 +115,30 @@ public final class BridgeOutput {
         }
     }
 
+    /// The sound of what is on air, faded together with the picture.
+    private func sound(at time: UInt64, count: Int) -> [Float]? {
+        let (from, to, mixing, loudness) = lock.withLock { (previous, source, mix.value(at: time), level.value(at: time)) }
+        var sum: [Float]?
+        for (source, part) in [(from, 1 - mixing), (to, mixing)] where part * loudness > 0 {
+            guard let sound = source?.sound(at: time, count: count) else { continue }
+            let old = sum ?? [Float](repeating: 0, count: count)
+            sum = zip(old, sound).map { $0 + $1 * part * loudness }
+        }
+        return sum
+    }
+
     // MARK: Connection
 
+    /// Goes on air. If the bridge has moved to another address, the stream follows it.
     public func start(host: String) {
-        lock.withLock { self.host = host }
+        let (isSame, old) = lock.withLock { () -> (Bool, BridgeStream?) in
+            guard self.host != host else { return (true, nil) }
+            self.host = host
+            defer { self.stream = nil }
+            return (false, self.stream)
+        }
+        guard !isSame else { return }
+        if let old { work.async { old.close() } }
         run()
         set(.connecting)
         work.async { self.connect() }
@@ -137,24 +169,49 @@ public final class BridgeOutput {
         }
     }
 
+    /// Moves the stream to another network adapter.
+    public func use(adapter: String?) {
+        let changed = lock.withLock { () -> Bool in
+            defer { self.adapter = adapter }
+            return self.adapter != adapter
+        }
+        if changed { reconnect() }
+    }
+
+    /// Starts the stream again, for a bridge that is connected but shows nothing.
+    public func reconnect() {
+        if let stream = lock.withLock({ self.stream }) { lost(stream) }
+    }
+
     public func statistics() -> StreamStatistics? { lock.withLock { stream }?.statistics() }
 
     private func connect() {
-        let (host, settings, current) = lock.withLock { (self.host, self.settings, stream) }
+        let (host, settings, adapter, current) = lock.withLock { (self.host, self.settings, self.adapter, stream) }
         guard let host, current == nil else { return }
         var options = BridgeStream.Settings()
         options.encoder = .init(format: settings.format, bitrate: settings.megabits * 1_000_000)
-        guard let stream = try? BridgeStream(host: host, settings: options) else {
+        options.adapter = adapter
+        guard let stream = try? BridgeStream(host: host, port: port, settings: options) else {
             // A bridge refuses a new stream for a moment after the last one has ended.
             work.asyncAfter(deadline: .now() + 1) { self.connect() }
             return
         }
+        stream.needsSound = { [weak self] in
+            guard let self else { return false }
+            return self.lock.withLock { self.source }?.hasSound == true
+        }
+        stream.sound = { [weak self] in self?.sound(at: $0, count: $1) }
         let wanted = lock.withLock { () -> Bool in
-            guard self.host == host, self.settings == settings, self.stream == nil else { return false }
+            guard self.host == host, self.settings == settings, self.adapter == adapter, self.stream == nil else { return false }
             self.stream = stream
             return true
         }
-        if wanted { set(.onAir(since: Date())) } else { stream.close() }
+        if wanted {
+            set(.onAir(since: Date()))
+        } else {
+            stream.close()
+            connect()
+        }
     }
 
     private func lost(_ stream: BridgeStream) {
@@ -164,6 +221,7 @@ public final class BridgeOutput {
             return host != nil
         }
         guard wasCurrent else { return }
+        Log.stream.notice("Stream ended, connecting again")
         set(.connecting)
         work.async {
             stream.close()

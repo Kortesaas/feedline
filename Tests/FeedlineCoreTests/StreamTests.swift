@@ -66,6 +66,22 @@ import Testing
 }
 
 @Suite struct TimingTests {
+    /// What a tick leaves behind for later has to go at once, or memory grows with every picture for as long as the app runs.
+    @Test func theClockCleansUpAfterEveryTick() async throws {
+        final class Waste: NSObject {
+            static let lock = NSLock()
+            nonisolated(unsafe) static var made = 0, gone = 0
+            override init() { super.init(); Self.lock.withLock { Self.made += 1 } }
+            deinit { Self.lock.withLock { Self.gone += 1 } }
+        }
+        let clock = FrameClock(format: .p60) { _ in _ = Unmanaged.passRetained(Waste()).autorelease() }
+        clock.start()
+        try await Task.sleep(for: .milliseconds(600))
+        let (made, gone) = Waste.lock.withLock { (Waste.made, Waste.gone) }
+        clock.stop()
+        #expect(made > 10 && made - gone <= 1)
+    }
+
     /// The clock should settle one margin behind new frames, whatever phase they start at.
     @Test(arguments: [0, 3, 8, 12, 16]) func phaseLockSettles(start: Int) {
         let period: UInt64 = 16_666_667

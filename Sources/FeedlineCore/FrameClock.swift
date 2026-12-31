@@ -72,7 +72,8 @@ public final class FrameClock {
             Self.makeRealTime(period: self?.format.frameDuration ?? 16_666_667)
             while let self, let due = self.due() {
                 HostTime.sleep(until: due)
-                self.tick(due)
+                // A thread of its own frees nothing by itself while it runs, and this one runs for hours.
+                autoreleasepool { self.tick(due) }
                 self.advance()
             }
         }

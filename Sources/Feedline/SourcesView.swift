@@ -5,13 +5,19 @@ import SwiftUI
 
 /// Everything available on the left, the sources in use on the right.
 struct SourcesView: View {
+    @Environment(AppModel.self) private var model
     @State private var library = Library()
 
     var body: some View {
         HStack(spacing: 0) {
             LibraryView(library: library).frame(width: 268)
             Rectangle().fill(.black).frame(width: 1)
-            SlotGrid()
+            SlotGrid(library: library)
+        }
+        .alert("Picture", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(library.problem ?? "")
         }
         .task {
             while !Task.isCancelled {
@@ -23,24 +29,47 @@ struct SourcesView: View {
     }
 }
 
-struct LibraryItem: Identifiable, Hashable {
+struct LibraryItem: Identifiable, Hashable, Codable {
     let kind: SourceKind
     let name: String
     var id: SourceKind { kind }
+
+    /// How an item travels while it is dragged.
+    var token: String { "library:" + ((try? JSONEncoder().encode(self))?.base64EncodedString() ?? "") }
+
+    init(kind: SourceKind, name: String) { self.kind = kind; self.name = name }
+
+    init?(token: String) {
+        guard token.hasPrefix("library:"), let data = Data(base64Encoded: String(token.dropFirst(8))),
+              let item = try? JSONDecoder().decode(LibraryItem.self, from: data) else { return nil }
+        self = item
+    }
+}
+
+/// What can be dropped on a key: a picture file, or something from this page.
+enum Dropped: Transferable {
+    case file(URL), token(String)
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation(importing: { (url: URL) in Dropped.file(url) })
+        ProxyRepresentation(importing: { (text: String) in Dropped.token(text) })
+    }
 }
 
 @MainActor @Observable
 final class Library {
     enum Group: String, CaseIterable {
-        case screens = "Displays", syphon = "Syphon", windows = "Windows", cameras = "Cameras", ndi = "NDI", patterns = "Test Patterns"
+        case multiviews = "Multiviews", screens = "Displays", syphon = "Syphon", ndi = "NDI", cameras = "Cameras", pictures = "Pictures", texts = "Texts and Countdowns", patterns = "Test Patterns", windows = "Windows"
 
         var symbol: String {
             switch self {
+            case .multiviews: "rectangle.3.group.fill"
             case .screens: "display"
             case .syphon: "square.3.layers.3d"
             case .windows: "macwindow"
             case .cameras: "video.fill"
             case .ndi: "network"
+            case .pictures: "photo"
+            case .texts: "textformat"
             case .patterns: "tv"
             }
         }
@@ -50,10 +79,11 @@ final class Library {
     var needsScreenAccess = false
     var needsCameraAccess = false
     var hasAskedForScreen = false
+    var problem: String?
     private(set) var selected: LibraryItem?
     private(set) var preview: VideoSource?
 
-    func select(_ item: LibraryItem?) {
+    func select(_ item: LibraryItem?, tiles: [MultiviewSource.Tile]? = nil) {
         guard item != selected else { return }
         preview?.stop()
         preview = nil
@@ -62,6 +92,34 @@ final class Library {
         guard let item, item.kind != .extraDisplay else { return }
         preview = VideoSource.make(item.kind)
         preview?.refresh()
+        if let tiles { (preview as? MultiviewSource)?.update(tiles) }
+    }
+
+    private static func pictures() -> [LibraryItem] {
+        Pictures.shared.list().map { LibraryItem(kind: .picture(file: $0), name: Pictures.title($0)) }
+    }
+
+    /// Copies pictures into the library and returns them. What can't be read is told to the user.
+    @discardableResult func addPictures(_ urls: [URL]) -> [LibraryItem] {
+        var added: [LibraryItem] = []
+        for url in urls {
+            do {
+                let file = try Pictures.shared.add(url)
+                added.append(LibraryItem(kind: .picture(file: file), name: Pictures.title(file)))
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+        items[.pictures] = Self.pictures()
+        if let last = added.last { select(last) }
+        return added
+    }
+
+    func deletePicture(_ item: LibraryItem) {
+        guard case .picture(let file) = item.kind else { return }
+        if selected == item { select(nil) }
+        do { try Pictures.shared.remove(file) } catch { problem = error.localizedDescription }
+        items[.pictures] = Self.pictures()
     }
 
     /// NDI names look like "MACHINE.LOCAL (Program - Output)".
@@ -71,7 +129,10 @@ final class Library {
     }
 
     func reload() async {
-        var found: [Group: [LibraryItem]] = [.patterns: [LibraryItem(kind: .bars, name: "Bars")]]
+        var found: [Group: [LibraryItem]] = [
+            .patterns: [LibraryItem(kind: .bars, name: "Bars"), LibraryItem(kind: .sync, name: "Sync")] + Pattern.allCases.map { LibraryItem(kind: .pattern($0), name: $0.title) },
+            .pictures: Self.pictures(),
+        ]
         found[.syphon] = SyphonSource.servers().map {
             LibraryItem(kind: .syphon(app: $0.app, name: $0.name), name: $0.name.isEmpty || $0.name == $0.app ? $0.app : "\($0.app) \($0.name)")
         }
@@ -110,7 +171,9 @@ struct LibraryView: View {
             Text("Library").font(Look.body).foregroundStyle(Look.dim).padding(12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
-                    ForEach(Library.Group.allCases, id: \.self) { group in section(group) }
+                    ForEach(Library.Group.allCases, id: \.self) { group in
+                        if group != .multiviews || !model.layouts.isEmpty { section(group) }
+                    }
                 }
                 .padding(.horizontal, 8)
             }
@@ -120,7 +183,7 @@ struct LibraryView: View {
                 Spacer()
                 Button("Add") { add(library.selected) }
                     .buttonStyle(TextKeyStyle())
-                    .disabled(library.selected == nil)
+                    .disabled(library.selected.map { model.isTaken($0.kind) } ?? true)
             }
             .padding(12)
             let preview = library.preview
@@ -131,6 +194,7 @@ struct LibraryView: View {
                 .padding([.horizontal, .bottom], 12)
         }
         .background(Look.side)
+        .dropDestination(for: URL.self) { urls, _ in !library.addPictures(urls.filter(\.isFileURL)).isEmpty }
     }
 
     @ViewBuilder private func section(_ group: Library.Group) -> some View {
@@ -154,15 +218,44 @@ struct LibraryView: View {
             } else if group == .ndi && NDIRuntime.shared == nil {
                 Text("No program with NDI found").font(.system(size: 11)).foregroundStyle(Look.dim).padding(.leading, 37).frame(height: 22)
             }
-            ForEach(library.items[group] ?? []) { item in row(item) }
+            ForEach(items(group)) { item in
+                if group == .pictures {
+                    row(item).contextMenu {
+                        Button("Move to Trash") { library.deletePicture(item) }
+                            .disabled(model.sources.contains { $0.kind == item.kind })
+                    }
+                } else if let card = model.text(of: item.kind) {
+                    row(item).contextMenu {
+                        Button("Edit Text…") { model.editingText = card }
+                        Button("Delete") { library.select(nil); model.deleteText(card) }
+                            .disabled(model.sources.contains { $0.kind == item.kind })
+                    }
+                } else {
+                    row(item)
+                }
+            }
+            if group == .texts {
+                Button("New Text…") { model.newText() }.buttonStyle(TextKeyStyle()).padding(.leading, 35).padding(.vertical, 4)
+                    .disabled(model.sources.count >= AppModel.slots)
+            }
+            if group == .pictures {
+                Button("Add Pictures…") { choosePictures() }.buttonStyle(TextKeyStyle()).padding(.leading, 35).padding(.vertical, 4)
+            }
         }
     }
 
-    private func row(_ item: LibraryItem) -> some View {
+    private func items(_ group: Library.Group) -> [LibraryItem] {
+        if group == .multiviews { return model.layouts.map { LibraryItem(kind: .multiview(id: $0.id), name: $0.name) } }
+        if group == .texts { return model.texts.map { LibraryItem(kind: .text(id: $0.id), name: $0.name) } }
+        return library.items[group] ?? []
+    }
+
+    @ViewBuilder private func row(_ item: LibraryItem) -> some View {
         let isSelected = library.selected == item
-        return Text(item.name)
+        let isTaken = model.isTaken(item.kind)
+        let row = Text(item.name)
             .font(Look.body)
-            .foregroundStyle(isSelected ? Look.orange : Look.text)
+            .foregroundStyle((isSelected ? Look.orange : Look.text).opacity(isTaken ? 0.4 : 1))
             .lineLimit(1)
             .truncationMode(.middle)
             .padding(.leading, 37)
@@ -170,14 +263,28 @@ struct LibraryView: View {
             .background(RoundedRectangle(cornerRadius: 3).fill(isSelected ? Look.field : .clear))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { add(item) }
-            .simultaneousGesture(TapGesture().onEnded { library.select(item) })
+            .simultaneousGesture(TapGesture().onEnded {
+                library.select(item, tiles: model.layout(of: item.kind).map(model.tiles))
+                (library.preview as? TextSource)?.update(model.text(of: item.kind))
+            })
             .accessibilityAddTraits(.isButton)
-            .help(item.name)
+            .help(isTaken ? "\(item.name) is on a key already" : item.name)
+        if isTaken { row } else {
+            row.draggable(item.token) { Text(item.name).font(Look.body).foregroundStyle(Look.title).padding(6).background(Look.field) }
+        }
     }
 
     private func add(_ item: LibraryItem?) {
         guard let item else { return }
         model.add(name: item.name, kind: item.kind)
+    }
+
+    private func choosePictures() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        panel.begin { if $0 == .OK { library.addPictures(panel.urls) } }
     }
 
     private func allowScreen() {
@@ -202,9 +309,10 @@ struct LibraryView: View {
 /// The sources in use, in the order of their keys.
 struct SlotGrid: View {
     @Environment(AppModel.self) private var model
+    let library: Library
     @State private var selected: UUID?
-    @State private var renaming: SourceItem?
-    @State private var name = ""
+    /// The window something is being dragged over.
+    @State private var target: Int?
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 18), count: 4)
 
     var body: some View {
@@ -220,24 +328,25 @@ struct SlotGrid: View {
             Rectangle().fill(.black).frame(height: 1)
             HStack(spacing: 10) {
                 Spacer()
-                Button("Rename…") { if let item = current { name = item.name; renaming = item } }
+                if let item = current, let card = model.text(of: item.kind) {
+                    if card.style == .timer {
+                        Button(card.started == nil ? "Start Timer" : "Reset Timer") { model.runTimer(item, card.started == nil) }
+                    }
+                    Button("Edit Text…") { model.editingText = card }
+                }
+                Button("Rename…") { model.renaming = current }
                 Button("Remove") { if let item = current { model.remove(item); selected = nil } }
             }
             .buttonStyle(TextKeyStyle())
             .disabled(current == nil)
             .padding(12)
         }
-        .alert("Rename Source", isPresented: Binding { renaming != nil } set: { if !$0 { renaming = nil } }) {
-            TextField("Name", text: $name)
-            Button("Rename") { if let item = renaming { model.rename(item, to: name) } }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
     private var current: SourceItem? { model.sources.first { $0.id == selected } }
 
     @ViewBuilder private func slot(_ index: Int) -> some View {
-        let item = index < model.sources.count ? model.sources[index] : nil
+        let item = model.source(at: index)
         let isSelected = item != nil && item?.id == selected
         VStack(spacing: 6) {
             Group {
@@ -251,6 +360,7 @@ struct SlotGrid: View {
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(isSelected ? Look.orange : .black.opacity(0.6), lineWidth: isSelected ? 2 : 1))
+            .overlay { if target == index { RoundedRectangle(cornerRadius: 5).strokeBorder(Look.orange, lineWidth: 3).padding(-3) } }
             HStack(spacing: 8) {
                 Text(String(format: "%02d", index + 1))
                     .font(.system(size: 10.5).monospacedDigit())
@@ -262,24 +372,72 @@ struct SlotGrid: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { selected = item?.id }
-        .modifier(Movable(item: item))
-    }
-
-    private struct Movable: ViewModifier {
-        @Environment(AppModel.self) private var model
-        let item: SourceItem?
-
-        func body(content: Content) -> some View {
+        .onTapGesture(count: 2) { model.renaming = item }
+        .simultaneousGesture(TapGesture().onEnded { selected = item?.id })
+        .contextMenu {
             if let item {
-                content.draggable(item.id.uuidString).dropDestination(for: String.self) { ids, _ in
-                    guard let id = ids.first.flatMap(UUID.init) else { return false }
-                    model.move(id, before: item)
-                    return true
-                }
-            } else {
-                content
+                SourceMenu(item: item)
+                Divider()
+                Button("Remove") { model.remove(item) }
             }
         }
+        .modifier(Movable(library: library, item: item, key: index) { isOver in
+            if isOver { target = index } else if target == index { target = nil }
+        })
+    }
+
+    /// Drag a source to put it on another key.
+    /// Something from the library replaces what is there.
+    private struct Movable: ViewModifier {
+        @Environment(AppModel.self) private var model
+        let library: Library, item: SourceItem?, key: Int
+        let isTargeted: (Bool) -> Void
+
+        func body(content: Content) -> some View {
+            let target = content
+                .dropDestination(for: Dropped.self) { dropped, _ in
+                    let files = dropped.compactMap { if case .file(let url) = $0, url.isFileURL { url } else { nil } }
+                    if !files.isEmpty {
+                        // The first one goes here, the others on the next free keys.
+                        let added = library.addPictures(files)
+                        for (index, picture) in added.enumerated() {
+                            if index == 0 { model.put(name: picture.name, kind: picture.kind, at: key) } else { model.add(name: picture.name, kind: picture.kind) }
+                        }
+                        return !added.isEmpty
+                    }
+                    guard case .token(let token)? = dropped.first else { return false }
+                    if let new = LibraryItem(token: token) {
+                        guard !model.isTaken(new.kind) else { return false }
+                        model.put(name: new.name, kind: new.kind, at: key)
+                    } else {
+                        guard let id = UUID(uuidString: token) else { return false }
+                        model.move(id, to: key)
+                    }
+                    return true
+                } isTargeted: { isTargeted($0) }
+            if let item { target.draggable(item.id.uuidString) { DragStill(item: item) } } else { target }
+        }
+    }
+}
+
+/// What hangs on the pointer while a source is dragged. Live pictures can't be drawn there, so it's a still.
+struct DragStill: View {
+    let item: SourceItem
+
+    var body: some View {
+        Group {
+            if let image = Snapshot.image(of: item.source.frame(at: HostTime.now)) {
+                Image(decorative: image, scale: 1).resizable()
+            } else {
+                Color.black
+            }
+        }
+        .frame(width: 192, height: 108)
+        .overlay(alignment: .bottom) {
+            Text(item.name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                .padding(.horizontal, 7).padding(.vertical, 2).background(.black.opacity(0.72)).padding(5)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Look.orange, lineWidth: 2))
     }
 }

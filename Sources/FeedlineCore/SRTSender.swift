@@ -30,7 +30,7 @@ public final class SRTSender {
     public private(set) var receiverBuffer = 0
 
     /// Blocks until connected or timed out.
-    public init(host: String, port: UInt16, latency: Int32, timeout: Int32 = 3000) throws {
+    public init(host: String, port: UInt16, latency: Int32, adapter: String? = nil, timeout: Int32 = 3000) throws {
         _ = Self.started
         socket = srt_create_socket()
         guard socket != SRT_INVALID_SOCK else { throw Self.failure() }
@@ -54,6 +54,7 @@ public final class SRTSender {
             throw Failure(message: "Can't find \(host)")
         }
         defer { freeaddrinfo(found) }
+        if let adapter { try use(adapter) }
         guard srt_connect(socket, found.pointee.ai_addr, Int32(found.pointee.ai_addrlen)) != SRT_ERROR else {
             let failure = Self.failure()
             srt_close(socket)
@@ -63,6 +64,24 @@ public final class SRTSender {
         var size = Int32(MemoryLayout<Int32>.size)
         srt_getsockflag(socket, SRTO_PEERLATENCY, &negotiated, &size)
         receiverBuffer = Int(negotiated)
+    }
+
+    /// Sends through one network adapter, whatever way the system would take.
+    private func use(_ adapter: String) throws {
+        var index = if_nametoindex(adapter)
+        let plain = Darwin.socket(AF_INET, SOCK_DGRAM, 0)
+        var any = sockaddr_in()
+        any.sin_family = sa_family_t(AF_INET)
+        any.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        let isBound = index != 0 && plain >= 0
+            && setsockopt(plain, IPPROTO_IP, IP_BOUND_IF, &index, socklen_t(MemoryLayout<UInt32>.size)) == 0
+            && withUnsafePointer(to: &any) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(plain, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } == 0
+        // From here on the plain socket belongs to SRT.
+        guard isBound, srt_bind_acquire(socket, plain) != SRT_ERROR else {
+            if plain >= 0 { Darwin.close(plain) }
+            srt_close(socket)
+            throw Failure(message: "The network adapter \(adapter) isn't connected")
+        }
     }
 
     deinit { close() }

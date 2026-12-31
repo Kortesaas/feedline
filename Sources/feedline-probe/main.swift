@@ -1,4 +1,5 @@
 import AVFoundation
+import BridgeSimulator
 import FeedlineCore
 import Foundation
 import ScreenCaptureKit
@@ -7,6 +8,7 @@ import ScreenCaptureKit
 let usage = """
 feedline-probe --list                      show the sources on this Mac
 feedline-probe --serve-syphon [--seconds n]  publish the test pattern over Syphon
+feedline-probe --simulate <n> [--seconds n]  run n pretend bridges on 127.0.0.1, ports 21001 and up
 feedline-probe <bridge> [options]          send a picture and print what the bridge reports
 feedline-probe --dry [options]             the same without sending
 
@@ -55,6 +57,26 @@ if first == "--list" {
 }
 
 let seconds = number("--seconds") ?? 10
+
+if first == "--simulate" {
+    let bridges = (1...max(Int(number("--simulate") ?? 1), 1)).map { SimulatedBridge(name: "Simulated \($0)", controlPort: 21000 + UInt16($0), streamPort: 21000 + UInt16($0)) }
+    for bridge in bridges { try bridge.plugIn() }
+    print("Add these in Feedline:", bridges.map { "127.0.0.1:\($0.controlPort)" }.joined(separator: "  "))
+    let end = Date(timeIntervalSinceNow: seconds)
+    var last = bridges.map(\.report)
+    while Date() < end {
+        wait(5)
+        for (index, bridge) in bridges.enumerated() {
+            let now = bridge.report
+            print(String(format: "%@  %@  %5.1f pictures/s  %5.1f Mb/s  longest gap %4.0f ms  faults %d  stale %d  streams %d", bridge.name, now.isReceiving ? "on " : "off",
+                         Double(now.pictures - last[index].pictures) / 5, Double(now.bytes - last[index].bytes) * 8 / 5e6, now.longestGap, now.faults, now.stalePictures, now.connections))
+            last[index] = now
+            bridge.resetGap()
+        }
+    }
+    bridges.forEach { $0.unplug() }
+    exit(0)
+}
 let pattern = TestPattern()
 pattern.label = value("--label")
 

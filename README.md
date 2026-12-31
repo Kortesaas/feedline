@@ -1,13 +1,15 @@
-<p align="center"><img src="docs/switcher.png" alt="Feedline sending one of four sources to a Streaming Bridge" width="100%"></p>
+<p align="center"><img src="docs/switcher.png" alt="Feedline sending one of seven sources to a Streaming Bridge" width="100%"></p>
 
 # Feedline
 
-Feedline is a Mac app that sends video to ATEM Streaming Bridges over the network. It finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI outputs. There is no sound yet.
+Feedline is a Mac app that sends video to ATEM Streaming Bridges over the network. It finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI outputs. Sound from your sources isn't sent yet.
 
-A source can be a display, a window, a second screen made just for the bridge, Resolume Arena or another program with Syphon, a camera, or NDI. Every bridge has its own source, and you can cut or mix between sources while on air.
+A source can be a display, a window, a second screen made just for the bridge, Resolume Arena or another program with Syphon, a camera, NDI, a picture or a test pattern. Every bridge has its own source, and you can cut or mix between sources while on air. A multiview puts several sources into one picture. You can also switch from a browser, a Stream Deck or Companion.
 
 **[Download Feedline](https://github.com/Kortesaas/feedline/releases/latest)** for Macs with Apple silicon and macOS 15 or later. It's free and open source.
 
+> This page already describes version 0.2. The download is still 0.1, without multiviews, the browser remote, fallback and several other things. Until 0.2 is released you can [build it yourself](#build-it-yourself).
+>
 > This is an early version. So far it has been tested on one Mac with one Streaming Bridge, so try it before you use it at a show.
 
 ## Example setup
@@ -32,14 +34,14 @@ macOS then asks if Feedline may use the local network. Without that it can't fin
 ## Getting started
 
 1. Open **Sources** at the bottom of the window.
-2. To use displays, windows or the Extra Display, click **Allow Screen Recording…**, switch Feedline on in the macOS settings, then quit Feedline and open it again. For cameras, click **Allow Cameras…**. Syphon, NDI and Bars don't need this.
-3. Double-click a source in the library on the left. It gets the next free key, up to 16 sources.
+2. To use displays, windows or the Extra Display, click **Allow Screen Recording…**, switch Feedline on in the macOS settings, then quit Feedline and open it again. For cameras, click **Allow Cameras…**. Everything else works without this.
+3. Double-click a source in the library on the left. It gets the next free key, up to 16 sources. Double-click it on the right to rename it, or drag it to another key. Two sources swap places. You can also drag something from the library onto a key: a used key then shows the new source, on every bridge that has it. Sources you already use are grey. To put one on several keys, allow it in the settings.
 4. Go back to **Switcher** and select your bridge on the right.
 5. Press the key of your source, then **ON AIR**.
 
 ![The Sources page with the library on the left and the keys on the right](docs/sources.png)
 
-Bridges in the same network or VLAN show up by themselves. For any other bridge, click Add… and enter its address.
+Bridges in the same network or VLAN show up by themselves. For any other bridge, click Add… and enter its address. If your Mac is in several networks, choose the one with the bridges in the settings under **Network**. The gear at the bottom left opens them.
 
 ## Sources
 
@@ -50,7 +52,11 @@ Bridges in the same network or VLAN show up by themselves. For any other bridge,
 | Syphon | Resolume Arena, HeavyM, MadMapper, and OBS with a Syphon plug-in |
 | Cameras | Webcams, capture cards and OBS Virtual Camera |
 | NDI | Needs a program on the Mac that comes with NDI, such as [NDI Tools](https://ndi.video/tools/), Resolume or HeavyM |
-| Bars | Colour bars with a clock, to test the connection |
+| Pictures | Your own images, for example a logo or a test pattern. Feedline keeps a copy, so you can move the original. |
+| Texts and countdowns | A text, a clock, a countdown to a time of day or a timer you start yourself |
+| Test patterns | Bars with a clock, grid, focus, checkerboard, ramps, grey steps and plain colours |
+| Sync | A flash and a beep once a second, to compare picture and sound |
+| Multiview | Several sources in one picture, see below |
 
 ## Switching
 
@@ -64,10 +70,77 @@ Red means on air, green means selected but not on air. CUT changes the source at
 | B | Fade to black |
 | ⌘R | On air |
 
+## Several bridges
+
+The **Bridges** page shows all bridges below each other, each with its own keys, fade to black and ON AIR. The row at the bottom switches all of them together.
+
+## Remote control
+
+![The remote control in a browser, with the same keys as the app](docs/remote.png)
+
+Open the settings, switch it on under **Remote** and scan the code with a phone, or open the address in any browser on your network. After entering the PIN you see the same pictures, keys and lamps as in the app, and phones get a smaller layout. Several people can use it at once.
+
+- Under **Network**, video and remote control have separate settings. Your Mac can send video through one adapter or VLAN and be controlled through another.
+- It needs very little bandwidth, well under 1 Mb/s, because the pictures are small and come once a second.
+- Taking a bridge off air needs a second tap.
+- Sources and multiviews are still set up in the app.
+- The connection isn't encrypted, so use it only in networks you trust. **New PIN** signs everyone out.
+
+![Phones, browsers and a Stream Deck reach the Mac through the control network, and the bridges get their video through a second network](docs/networks.svg)
+
+### Companion and Stream Deck
+
+In [Companion](https://bitfocus.io/companion), add the **Generic HTTP Requests** connection with `http://<address>:8321` as the base URL. Give each button a POST request with the header `{"Authorization": "Bearer <PIN>"}`:
+
+| Request | |
+|---|---|
+| `/api/bridges/1/source/3` | Source 3 on bridge 1 |
+| `/api/bridges/all/source/2` | Source 2 on every bridge |
+| `/api/bridges/1/onair/on` | `on`, `off` or `toggle` |
+| `/api/bridges/1/black/toggle` | Fade to black |
+| `/api/bridges/2/multiview/1` | Multiview 1 on bridge 2, or `none` |
+| `/api/transition/mix` | `cut` or `mix` |
+| `/api/transition/rate/1.5` | Seconds |
+| `/api/timers/4/start` | `start` or `reset` the timer on key 4 |
+
+A GET request to `/api/state` returns everything as JSON. Bridges and sources are counted as in the app, starting at 1.
+
+## Multiview
+
+![The multiview editor with six sources, two of them on air](docs/multiview.png)
+
+Open **Multiview** and choose a layout to start from. Drag sources into the boxes, then move and resize the boxes as you like. They snap to each other; hold ⌘ to place them freely and ⇧ to change their shape. Each picture can be flipped left to right or upside down. A box can also show what is on a bridge.
+
+After saving there are two ways to use a multiview, and you can use both at once:
+
+- **On a bridge all the time:** click **Show on Bridge**, or choose it under **Multiview** on the right side of the Switcher. It doesn't need a key. The source keys leave this bridge alone until you set Multiview to Off.
+- **On a key:** click **Add to Sources**. You then switch to it like any other source.
+
+If you change a multiview while it's on air, the bridge shows the change once you save.
+
+What's on air gets a red frame. Under **Tally** you choose which bridge that refers to. With All Bridges, a source is red as soon as any bridge on air shows it. A bridge that shows a multiview all the time doesn't count as showing a source.
+
+![Bridge 1 shows visuals, bridge 2 slides and bridge 3 the multiview. With All Bridges, visuals and slides are red. With Bridge 1, only visuals are red.](docs/tally.svg)
+
+## Shows
+
+**File > Save Show As…** puts the whole setup into one file: sources, pictures, texts, multiviews and what each bridge shows. Open it on this or another Mac to continue there. Network and remote settings stay with the Mac.
+
+## If something fails
+
+- Under **Fallback** you choose a source for each bridge that's shown while its own source has no picture, for example a logo. As soon as the picture is there again, the bridge goes back to it. Feedline also shows a warning.
+
+  ![When Resolume quits, the bridge shows the logo until Resolume is back](docs/fallback.svg)
+
+- If a bridge loses power or its network cable, Feedline goes back on air as soon as the bridge is there again.
+- If Feedline is closed by a crash, open it again and it goes back on air with the same sources.
+- A program that is opened again, such as Resolume, comes back by itself.
+- Closing the window doesn't stop the stream. While on air, the Mac stays awake.
+
 ## Limits
 
 - 1080p at 25, 30, 50, 59.94 or 60 frames per second.
-- No sound yet. Feedline only sends the picture, so the bridge's outputs are silent.
+- No sound from your sources yet. Only the Sync pattern has sound.
 - Made for a wired local network. Streaming over the internet isn't supported.
 - The Extra Display uses a private macOS interface, so a macOS update could break it.
 

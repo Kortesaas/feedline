@@ -32,6 +32,7 @@ struct BridgePalette: View {
 
     var body: some View {
         Palette(title: "Bridges") {
+            if let name = missingNetwork { Text("\(name) isn't connected").font(Look.body).foregroundStyle(Look.yellow) }
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(model.bridges) { bridge in BridgeRow(bridge: bridge) }
             }
@@ -52,6 +53,12 @@ struct BridgePalette: View {
             Button("Cancel", role: .cancel) {}
         }
     }
+
+    /// The network chosen in the settings, while it isn't there.
+    private var missingNetwork: String? {
+        guard let adapter = model.adapter, !model.adapters.contains(where: { $0.id == adapter }) else { return nil }
+        return NetworkAdapters.title(adapter)
+    }
 }
 
 struct BridgeRow: View {
@@ -60,12 +67,12 @@ struct BridgeRow: View {
 
     var body: some View {
         let isSelected = model.selectedID == bridge.id
-        Button { model.selectedID = bridge.id } label: {
+        Button { model.select(bridge) } label: {
             HStack(spacing: 9) {
-                Circle().fill(lamp).frame(width: 8, height: 8).shadow(color: lamp.opacity(0.8), radius: 3)
+                BridgeLamp(bridge: bridge)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(bridge.name).font(Look.body).foregroundStyle(isSelected ? Look.orange : Look.title)
-                    Text(detail).font(.system(size: 10.5)).foregroundStyle(Look.dim)
+                    Text(detail).font(.system(size: 10.5)).foregroundStyle(isMissing ? Look.yellow : Look.dim)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
@@ -82,17 +89,12 @@ struct BridgeRow: View {
         }
     }
 
+    private var isMissing: Bool { (bridge.status != nil || bridge.isOn) && model.missing(on: bridge) != nil }
+
     private var detail: String {
         if bridge.status == nil && !bridge.isOn { return "Not reachable" }
-        return model.sources.first { $0.id == bridge.sourceID }?.name ?? "No source"
-    }
-
-    private var lamp: Color {
-        switch bridge.state {
-        case .onAir: Look.red
-        case .connecting: Look.yellow
-        case .off: bridge.status == nil ? Color(white: 0.32) : Look.green
-        }
+        if let source = model.missing(on: bridge) { return "\(source.name) has no picture" }
+        return model.shown(on: bridge)?.name ?? "No source"
     }
 }
 
@@ -106,7 +108,15 @@ struct OutputPalette: View {
                 Dropdown(label: "Format", options: VideoFormat.all.map { ($0, $0.name) }, selection: setting(\.format))
             }
             Row(title: "Quality") {
-                Dropdown(label: "Quality", options: [45, 30, 20, 12].map { ($0, "\($0) Mb/s") }, selection: setting(\.megabits))
+                Dropdown(label: "Quality", options: BridgeOutput.Settings.rates.map { ($0, "\($0) Mb/s") }, selection: setting(\.megabits))
+            }
+            Row(title: "Multiview") {
+                Dropdown(label: "Multiview", options: [(nil, "Off")] + model.layouts.map { ($0.id as UUID?, $0.name) }, selection: multiview)
+                    .help("This bridge always shows the multiview. The source keys don't change it.")
+            }
+            Row(title: "Fallback") {
+                Dropdown(label: "Fallback", options: [(nil, "None")] + model.sources.map { ($0.id as UUID?, $0.name) }, selection: fallback)
+                    .help("Shown while the source has no picture")
             }
         }
         Palette(title: "Status") {
@@ -127,6 +137,14 @@ struct OutputPalette: View {
         }
     }
 
+    private var multiview: Binding<UUID?> {
+        Binding { bridge.multiviewID } set: { id in model.setMultiview(model.layouts.first { $0.id == id }, on: [bridge]) }
+    }
+
+    private var fallback: Binding<UUID?> {
+        Binding { bridge.fallbackID } set: { id in model.setFallback(model.sources.first { $0.id == id }, for: bridge) }
+    }
+
     private func reading(_ value: String?, _ unit: String, _ help: String) -> some View {
         VStack(spacing: 5) {
             Readout(text: value ?? "–", width: 78, isLit: value != nil)
@@ -134,6 +152,15 @@ struct OutputPalette: View {
         }
         .help(help)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension BridgeItem {
+    /// What the bridge itself says it receives.
+    var input: String? {
+        guard let status else { return nil }
+        guard status.isReceiving, let mode = status.fields["STREAM STATE"]?["Video Mode"] else { return status.streamState }
+        return mode
     }
 }
 
@@ -159,7 +186,7 @@ struct SetupPalette: View {
             }
             Row(title: "Address") { value(bridge.status?.address) }
             Row(title: "Software") { value(bridge.status?.software) }
-            Row(title: "Input") { value(input) }
+            Row(title: "Input") { value(bridge.input) }
         }
         .onAppear { name = bridge.name }
         .onChange(of: bridge.name) { name = bridge.name }
@@ -170,12 +197,6 @@ struct SetupPalette: View {
 
     private func rename() {
         if canRename { bridge.control.rename(clean) }
-    }
-
-    private var input: String? {
-        guard let status = bridge.status else { return nil }
-        guard status.isReceiving, let mode = status.fields["STREAM STATE"]?["Video Mode"] else { return status.streamState }
-        return mode
     }
 
     private func value(_ text: String?) -> some View {

@@ -57,7 +57,7 @@ final class MonitorView: NSView {
     }
 
     @objc private func refresh(_ link: CADisplayLink) {
-        guard window?.occlusionState.contains(.visible) == true, bounds.width > 1 else { return }
+        guard (window?.sheetParent ?? window)?.occlusionState.contains(.visible) == true, bounds.width > 1 else { return }
         let frame = frameProvider?()
         let time = frame?.time ?? 0
         guard time != lastTime, let drawable = metal.nextDrawable() else { return }

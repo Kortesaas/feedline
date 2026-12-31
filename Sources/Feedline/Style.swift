@@ -97,10 +97,16 @@ struct PanelKey: View {
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
+    /// Small enough that the longest word fits on one line.
+    private var size: CGFloat {
+        let longest = label.split(separator: " ").map(\.count).max() ?? 0
+        return min(10.5, max(7, 74 / CGFloat(max(longest, 1))))
+    }
+
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 10.5, weight: .bold))
+                .font(.system(size: size, weight: .bold))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
@@ -242,7 +248,7 @@ struct Dropdown<Value: Hashable>: View {
             .labelsHidden()
         } label: {
             HStack {
-                Text(options.first { $0.0 == selection }?.1 ?? "").font(Look.body).foregroundStyle(Look.title)
+                Text(options.first { $0.0 == selection }?.1 ?? "").font(Look.body).foregroundStyle(Look.title).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
                 Image(systemName: "arrowtriangle.down.fill").font(.system(size: 6)).foregroundStyle(Look.text)
             }

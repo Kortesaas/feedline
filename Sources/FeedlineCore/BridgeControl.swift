@@ -64,15 +64,26 @@ public final class BridgeControl {
     private let queue = DispatchQueue(label: "Feedline bridge control")
     private var connection: NWConnection?
     private var parser = BlockParser()
+    private var attempt = 0
     private var status = BridgeStatus()
     private var stopped = false
+    private var adapter: String?
     /// Called with nil when the bridge can't be reached.
     public var onStatus: ((BridgeStatus?) -> Void)?
 
     public init(endpoint: NWEndpoint) { self.endpoint = endpoint }
 
-    public convenience init(host: String) {
-        self.init(endpoint: .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: Self.port)!))
+    public convenience init(host: String, port: UInt16 = BridgeControl.port) {
+        self.init(endpoint: .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!))
+    }
+
+    /// Talks to the bridge through one network adapter only, or nil to leave it to the system.
+    public func use(adapter: String?) {
+        queue.async {
+            guard self.adapter != adapter else { return }
+            self.adapter = adapter
+            if self.connection != nil { self.reconnect(after: 0.1) }
+        }
     }
 
     public func start() { queue.async { self.connect() } }
@@ -86,7 +97,7 @@ public final class BridgeControl {
     }
 
     public func rename(_ name: String) {
-        let clean = name.replacingOccurrences(of: "\n", with: " ")
+        let clean = String(name.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(64))
         send("IDENTITY:\nLabel: \(clean)\n\n")
     }
 
@@ -103,7 +114,14 @@ public final class BridgeControl {
         options.keepaliveInterval = 2
         options.keepaliveCount = 2
         options.connectionTimeout = 3
-        let connection = NWConnection(to: endpoint, using: NWParameters(tls: nil, tcp: options))
+        let parameters = NWParameters(tls: nil, tcp: options)
+        if let adapter {
+            guard let interface = NetworkAdapters.shared.interface(adapter) else { reconnect(); return }
+            parameters.requiredInterface = interface
+        }
+        // The stream goes to the address found here, and bridges take it over IPv4.
+        (parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
+        let connection = NWConnection(to: endpoint, using: parameters)
         self.connection = connection
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             guard let self, let connection, self.connection === connection else { return }
@@ -137,10 +155,14 @@ public final class BridgeControl {
         }
     }
 
-    private func reconnect() {
+    private func reconnect(after seconds: Double = 2) {
         connection?.cancel()
         connection = nil
         onStatus?(nil)
-        queue.asyncAfter(deadline: .now() + 2) { [weak self] in self?.connect() }
+        attempt += 1
+        let current = attempt
+        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            if let self, self.attempt == current { self.connect() }
+        }
     }
 }

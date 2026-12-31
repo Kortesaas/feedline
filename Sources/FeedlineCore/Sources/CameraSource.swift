@@ -12,11 +12,16 @@ public final class CameraSource: VideoSource {
             guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized, case .camera(let id) = self.kind else { return }
             let device = AVCaptureDevice(uniqueID: id)
             if self.session != nil {
-                if device?.isConnected != true { self.disconnect() }
+                if device?.isConnected != true || self.session?.isRunning != true || (self.hasPicture && self.quiet > 3) { self.disconnect() }
                 return
             }
             if let device { self.connect(device) }
         }
+    }
+
+    public override func reconnect() {
+        work.async { if self.session != nil { self.disconnect() } }
+        refresh()
     }
 
     public override func stop() { work.async { self.disconnect() } }

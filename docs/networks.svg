@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1330 470" width="1330" height="470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Phones, browsers and Companion reach Feedline through the control network on one adapter of the Mac. Video goes to the Streaming Bridges through the video network on the other adapter.</title>
+<defs>
+<linearGradient id="bar" x2="0" y2="1"><stop stop-color="#131313"/><stop offset="1" stop-color="#212121"/></linearGradient>
+<linearGradient id="off" x2="0" y2="1"><stop stop-color="#cccccc"/><stop offset="1" stop-color="#8c8c8c"/></linearGradient>
+<linearGradient id="one" x2="0" y2="1"><stop stop-color="#ffa565"/><stop offset="1" stop-color="#b9520f"/></linearGradient>
+<linearGradient id="two" x2="0" y2="1"><stop stop-color="#99d67a"/><stop offset="1" stop-color="#38851f"/></linearGradient>
+<radialGradient id="offc"><stop stop-color="#f5f5f5"/><stop offset="1" stop-color="#cccccc"/></radialGradient>
+<radialGradient id="onec"><stop stop-color="#ffb06e"/><stop offset="1" stop-color="#ed7a29"/></radialGradient>
+<radialGradient id="twoc"><stop stop-color="#8cf554"/><stop offset="1" stop-color="#4dc21f"/></radialGradient>
+<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+<linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff8078"/><stop offset="1" stop-color="#b3201a"/></linearGradient>
+<radialGradient id="redc"><stop stop-color="#ff8f87"/><stop offset="1" stop-color="#ec4338"/></radialGradient>
+</defs>
+<rect width="1330" height="470" rx="14" fill="#282828"/>
+<path d="M0 52 V14 A14 14 0 0 1 14 0 H1316 A14 14 0 0 1 1330 14 V52 Z" fill="url(#bar)"/><rect y="52" width="1330" height="1.5" fill="#000"/>
+<text x="665.0" y="33" fill="#dcdcdc" font-size="20" font-weight="500" text-anchor="middle">Video and control on separate networks</text>
+<rect x="16" y="74" width="438" height="380" rx="12" fill="#232323" stroke="#121212" stroke-width="1.5"/>
+<text x="36" y="104" fill="#a0a0a0" font-size="18" font-weight="400" text-anchor="start">Control network</text>
+<rect x="876" y="74" width="438" height="380" rx="12" fill="#232323" stroke="#121212" stroke-width="1.5"/>
+<text x="896" y="104" fill="#a0a0a0" font-size="18" font-weight="400" text-anchor="start">Video network</text>
+<rect x="36" y="130" width="190" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="131.0" y="163.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Phone</text>
+<text x="131.0" y="185.0" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">Browser</text>
+<rect x="36" y="232" width="190" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="131.0" y="265.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Computer</text>
+<text x="131.0" y="287.0" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">Browser</text>
+<rect x="36" y="334" width="190" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="131.0" y="367.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Stream Deck</text>
+<text x="131.0" y="389.0" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">Companion</text>
+<path d="M226 166 H258 V258 H292" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M226 268 H292" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M226 370 H258 V278 H292" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="292" y="226" width="120" height="84" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="352.0" y="259" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Switch</text>
+<rect x="307.0" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="322.5" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="338.0" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="353.5" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="369.0" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="384.5" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<path d="M412 268 H500" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="502" y="110" width="326" height="316" rx="8" fill="#2c2c2c" stroke="#141414" stroke-width="1.5"/>
+<text x="520" y="138" fill="#a0a0a0" font-size="17" font-weight="400" text-anchor="start">Mac</text>
+<rect x="600" y="198" width="130" height="140" rx="9" fill="#151515" stroke="#0c0c0c" stroke-width="1.5"/>
+<rect x="638.0" y="219.0" width="54" height="31" rx="4.5" fill="none" stroke="#e2e2e2" stroke-width="3.5"/>
+<rect x="636.5" y="256.0" width="16" height="10" rx="2.5" fill="#e2e2e2" stroke="none" stroke-width="0"/>
+<rect x="656.5" y="256.0" width="16" height="10" rx="2.5" fill="#ed7a29" stroke="none" stroke-width="0"/>
+<rect x="676.5" y="256.0" width="16" height="10" rx="2.5" fill="#e2e2e2" stroke="none" stroke-width="0"/>
+<text x="665.0" y="308.0" fill="#e2e2e2" font-size="21" font-weight="600" text-anchor="middle">Feedline</text>
+<path d="M412 268 H600" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M730 268 H918" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="488" y="254" width="28" height="28" rx="4" fill="#1d1d1d" stroke="#5cdb29" stroke-width="2"/>
+<rect x="814" y="254" width="28" height="28" rx="4" fill="#1d1d1d" stroke="#ed7a29" stroke-width="2"/>
+<text x="557" y="296" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">Wi-Fi</text>
+<text x="773" y="296" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">Ethernet</text>
+<rect x="918" y="226" width="120" height="84" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="978.0" y="259" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Switch</text>
+<rect x="933.0" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="948.5" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="964.0" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="979.5" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="995.0" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="1010.5" y="275" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<path d="M1038 258 H1066 V166 H1098" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1038 278 H1066 V370 H1098" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1098" y="130" width="196" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="1196.0" y="163.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Bridge 1</text>
+<text x="1196.0" y="185.0" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">ATEM Streaming</text>
+<rect x="1098" y="334" width="196" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="1196.0" y="367.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Bridge 2</text>
+<text x="1196.0" y="389.0" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">ATEM Streaming</text>
+</svg>

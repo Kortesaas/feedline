@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1330 372" width="1330" height="372" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Three steps: Resolume is on air. Resolume quits and the bridge shows the logo that was chosen as fallback. Resolume is back and the bridge shows it again.</title>
+<defs>
+<linearGradient id="bar" x2="0" y2="1"><stop stop-color="#131313"/><stop offset="1" stop-color="#212121"/></linearGradient>
+<linearGradient id="off" x2="0" y2="1"><stop stop-color="#cccccc"/><stop offset="1" stop-color="#8c8c8c"/></linearGradient>
+<linearGradient id="one" x2="0" y2="1"><stop stop-color="#ffa565"/><stop offset="1" stop-color="#b9520f"/></linearGradient>
+<linearGradient id="two" x2="0" y2="1"><stop stop-color="#99d67a"/><stop offset="1" stop-color="#38851f"/></linearGradient>
+<radialGradient id="offc"><stop stop-color="#f5f5f5"/><stop offset="1" stop-color="#cccccc"/></radialGradient>
+<radialGradient id="onec"><stop stop-color="#ffb06e"/><stop offset="1" stop-color="#ed7a29"/></radialGradient>
+<radialGradient id="twoc"><stop stop-color="#8cf554"/><stop offset="1" stop-color="#4dc21f"/></radialGradient>
+<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+<linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff8078"/><stop offset="1" stop-color="#b3201a"/></linearGradient>
+<radialGradient id="redc"><stop stop-color="#ff8f87"/><stop offset="1" stop-color="#ec4338"/></radialGradient>
+</defs>
+<rect width="1330" height="372" rx="14" fill="#282828"/>
+<path d="M0 52 V14 A14 14 0 0 1 14 0 H1316 A14 14 0 0 1 1330 14 V52 Z" fill="url(#bar)"/><rect y="52" width="1330" height="1.5" fill="#000"/>
+<text x="665.0" y="33" fill="#dcdcdc" font-size="20" font-weight="500" text-anchor="middle">Fallback</text>
+<rect x="16" y="74" width="410" height="282" rx="12" fill="#232323" stroke="#121212" stroke-width="1.5"/>
+<text x="36" y="104" fill="#a0a0a0" font-size="18" font-weight="400" text-anchor="start"></text>
+<text x="36" y="106" fill="#e2e2e2" font-size="19" font-weight="600" text-anchor="start">Resolume is running</text>
+<rect x="81" y="126" width="280" height="158" rx="2" fill="#000" stroke="none" stroke-width="0"/>
+<path d="M85 173.4 C179.0 291.9 249.0 149.7 357 224.0" fill="none" stroke="#d9467a" stroke-width="2.5"/>
+<path d="M85 186.0 C179.0 260.3 249.0 168.7 357 216.1" fill="none" stroke="#b04ae0" stroke-width="2.5"/>
+<path d="M85 198.7 C179.0 228.7 249.0 187.6 357 208.2" fill="none" stroke="#6a4df0" stroke-width="2.5"/>
+<path d="M85 211.3 C179.0 197.1 249.0 206.6 357 200.3" fill="none" stroke="#3f8cf5" stroke-width="2.5"/>
+<rect x="79" y="124" width="284" height="162" rx="2" fill="none" stroke="#ff3b30" stroke-width="3"/>
+<text x="221" y="328" fill="#dcdcdc" font-size="16" font-weight="400" text-anchor="middle">The bridge shows it</text>
+<path d="M433 215 H452 M446 208 L453 215 L446 222" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="460" y="74" width="410" height="282" rx="12" fill="#232323" stroke="#121212" stroke-width="1.5"/>
+<text x="480" y="104" fill="#a0a0a0" font-size="18" font-weight="400" text-anchor="start"></text>
+<text x="480" y="106" fill="#e2e2e2" font-size="19" font-weight="600" text-anchor="start">Resolume quits</text>
+<rect x="525" y="126" width="280" height="158" rx="2" fill="#1c2b22" stroke="none" stroke-width="0"/>
+<circle cx="665.0" cy="205.0" r="42.7" fill="none" stroke="#5cdb29" stroke-width="5"/>
+<rect x="523" y="124" width="284" height="162" rx="2" fill="none" stroke="#ff3b30" stroke-width="3"/>
+<text x="665" y="328" fill="#dcdcdc" font-size="16" font-weight="400" text-anchor="middle">The bridge shows the fallback</text>
+<text x="850" y="106" fill="#ffd23f" font-size="15" font-weight="400" text-anchor="end">No picture</text>
+<path d="M877 215 H896 M890 208 L897 215 L890 222" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="904" y="74" width="410" height="282" rx="12" fill="#232323" stroke="#121212" stroke-width="1.5"/>
+<text x="924" y="104" fill="#a0a0a0" font-size="18" font-weight="400" text-anchor="start"></text>
+<text x="924" y="106" fill="#e2e2e2" font-size="19" font-weight="600" text-anchor="start">Resolume is back</text>
+<rect x="969" y="126" width="280" height="158" rx="2" fill="#000" stroke="none" stroke-width="0"/>
+<path d="M973 173.4 C1067.0 291.9 1137.0 149.7 1245 224.0" fill="none" stroke="#d9467a" stroke-width="2.5"/>
+<path d="M973 186.0 C1067.0 260.3 1137.0 168.7 1245 216.1" fill="none" stroke="#b04ae0" stroke-width="2.5"/>
+<path d="M973 198.7 C1067.0 228.7 1137.0 187.6 1245 208.2" fill="none" stroke="#6a4df0" stroke-width="2.5"/>
+<path d="M973 211.3 C1067.0 197.1 1137.0 206.6 1245 200.3" fill="none" stroke="#3f8cf5" stroke-width="2.5"/>
+<rect x="967" y="124" width="284" height="162" rx="2" fill="none" stroke="#ff3b30" stroke-width="3"/>
+<text x="1109" y="328" fill="#dcdcdc" font-size="16" font-weight="400" text-anchor="middle">The bridge shows it again</text>
+</svg>
