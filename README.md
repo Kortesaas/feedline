@@ -2,7 +2,7 @@
 
 # Feedline
 
-Feedline is a Mac app that sends video to ATEM Streaming Bridges over the network. It finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI.
+Feedline is a Mac app that sends video to ATEM Streaming Bridges over the network. It finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI outputs. There is no sound yet.
 
 A source can be a display, a window, a second screen made just for the bridge, Resolume Arena or another program with Syphon, a camera, or NDI. Every bridge has its own source, and you can cut or mix between sources while on air.
 
@@ -14,9 +14,12 @@ A source can be a display, a window, a second screen made just for the bridge, R
 
 ![A Mac at front of house sends Resolume and PowerPoint through two switches and a trunk to two Streaming Bridges on stage](docs/setup.svg)
 
-The Mac, the switches and the bridges are connected by Ethernet, and one trunk carries everything to the stage. Bridge 1 shows Resolume on an LED wall while Bridge 2 sends the slides to a video switcher.
+- The Mac at front of house runs Resolume, PowerPoint and Feedline.
+- It's plugged into a network switch. One cable, the trunk, connects that switch to the one on stage, so both bridges get their picture over the same cable.
+- Bridge 1 shows Resolume on the LED wall. Bridge 2 sends the slides to a video switcher.
+- The camera and the second PC aren't on air. They're ready as further sources, and either bridge can change to them at any time.
 
-NDI from another computer goes through the Mac too, because the bridge can't receive NDI itself. Feedline has to keep running as long as you're on air.
+Everything goes through the Mac, including NDI from another computer, because the bridge can't receive NDI itself. If you quit Feedline, the bridges lose their picture.
 
 ## Install
 
@@ -28,9 +31,11 @@ macOS then asks if Feedline may use the local network. Without that it can't fin
 
 ## Getting started
 
-1. Open **Sources**. Double-click a source in the library to put it on a key. For displays, windows and cameras, macOS asks for permission first. After allowing screen recording, quit Feedline and open it again.
-2. Go back to **Switcher** and select your bridge on the right.
-3. Press the key of your source, then **ON AIR**.
+1. Open **Sources** at the bottom of the window.
+2. To use displays, windows or the Extra Display, click **Allow Screen Recording…**, switch Feedline on in the macOS settings, then quit Feedline and open it again. For cameras, click **Allow Cameras…**. Syphon, NDI and Bars don't need this.
+3. Double-click a source in the library on the left. It gets the next free key, up to 16 sources.
+4. Go back to **Switcher** and select your bridge on the right.
+5. Press the key of your source, then **ON AIR**.
 
 ![The Sources page with the library on the left and the keys on the right](docs/sources.png)
 
@@ -41,17 +46,17 @@ Bridges in the same network or VLAN show up by themselves. For any other bridge,
 | Source | Good to know |
 |---|---|
 | Displays and windows | Any screen or open window |
-| Extra Display | A second screen that only exists for the bridge. macOS lists it as a display called "Feedline", so you can choose it for a PowerPoint slide show or move windows onto it. |
+| Extra Display | A second screen that isn't really there. Once you add it, macOS treats it like a connected display called "Feedline". Put a PowerPoint slide show or any window on it, and your own screen stays private. |
 | Syphon | Resolume Arena, HeavyM, MadMapper, and OBS with a Syphon plug-in |
 | Cameras | Webcams, capture cards and OBS Virtual Camera |
 | NDI | Needs a program on the Mac that comes with NDI, such as [NDI Tools](https://ndi.video/tools/), Resolume or HeavyM |
-| Bars | Colour bars with a clock, for testing |
+| Bars | Colour bars with a clock, to test the connection |
 
 ## Switching
 
 ![The keys for sources, transition, fade to black and live stream](docs/keys.png)
 
-Red means on air, green means selected but not on air. CUT changes the source at once, MIX fades over the time set under Rate.
+Red means on air, green means selected but not on air. CUT changes the source at once. MIX fades to it, and Rate is how many seconds that takes. FTB fades the picture to black and back.
 
 | Key | |
 |---|---|
@@ -62,7 +67,7 @@ Red means on air, green means selected but not on air. CUT changes the source at
 ## Limits
 
 - 1080p at 25, 30, 50, 59.94 or 60 frames per second.
-- No sound. The bridge ignores a stream without audio, so Feedline sends silence.
+- No sound yet. Feedline only sends the picture, so the bridge's outputs are silent.
 - Made for a wired local network. Streaming over the internet isn't supported.
 - The Extra Display uses a private macOS interface, so a macOS update could break it.
 
@@ -80,7 +85,7 @@ macOS asks for permissions again after each new build, unless the app is signed 
 
 ## How it works
 
-Pictures are mixed on the GPU, encoded with x264 and sent over SRT with a very small buffer. The bridge's decoder is picky: of the encoder settings tried, Main profile with CABAC, one slice per frame and one reference frame came out clean. CAVLC, High profile and Apple's hardware encoder did not. The details are in [`VideoEncoder.swift`](Sources/FeedlineCore/VideoEncoder.swift).
+Pictures are mixed on the GPU, encoded with x264 and sent over SRT with a very small buffer. The bridge only accepts a stream that has an audio track, so Feedline adds a silent one. The bridge's decoder is picky: of the encoder settings tried, Main profile with CABAC, one slice per frame and one reference frame came out clean. CAVLC, High profile and Apple's hardware encoder did not. The details are in [`VideoEncoder.swift`](Sources/FeedlineCore/VideoEncoder.swift).
 
 `feedline-probe` sends test pictures from the command line and prints what the bridge reports:
 
