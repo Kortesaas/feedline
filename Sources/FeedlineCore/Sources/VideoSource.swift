@@ -15,6 +15,11 @@ public enum SourceKind: Hashable, Codable, Sendable {
     case ndi(name: String)
     case multiview(id: UUID)
     case text(id: UUID)
+
+    /// True for sources that can bring their own sound, which can be switched on and off.
+    public var carriesSound: Bool { if case .ndi = self { true } else { false } }
+    /// True for sources with something to hear.
+    public var isAudible: Bool { carriesSound || self == .sync }
 }
 
 /// Something that produces pictures. A source runs once and can feed any number of bridges.
@@ -43,9 +48,27 @@ open class VideoSource {
     /// How long ago the last picture came.
     var quiet: Double { HostTime.milliseconds(since: lock.withLock { lastArrival }) / 1000 }
 
+    /// For sources that bring their own sound. Without it a bridge gets silence.
+    public var sendsSound: Bool {
+        get { lock.withLock { soundIsOn } }
+        set { lock.withLock { soundIsOn = newValue } }
+    }
+    private var soundIsOn = false
+    /// 1 leaves the sound as it comes in.
+    public var soundVolume: Float {
+        get { lock.withLock { volume } }
+        set { lock.withLock { volume = newValue } }
+    }
+    private var volume: Float = 1
     open var hasSound: Bool { false }
-    /// `count` samples at 48 kHz from `time` on, which may lie a little ahead.
+    /// After the volume, and even while the sound is switched off.
+    open var soundLevel: SoundLevel { SoundLevel() }
+    /// How long sound waits before it is sent on, in milliseconds.
+    open var soundDelay: Double { 0 }
+    /// `count` samples at 48 kHz from `time` on, which may lie a little ahead. Left and right in turn.
     open func sound(at time: UInt64, count: Int) -> [Float]? { nil }
+    /// The same for headphones, even while the sound is switched off for the bridges.
+    open func listen(at time: UInt64, count: Int) -> [Float]? { sound(at: time, count: count) }
 
     public func publish(_ frame: SourceFrame?) {
         let now = HostTime.now

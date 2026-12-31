@@ -79,6 +79,9 @@ struct SourceMenu: View {
 
     var body: some View {
         Button("Rename…") { model.renaming = item }
+        if item.kind.carriesSound {
+            Button(item.hasSoundOn ? "Turn Sound Off" : "Turn Sound On") { model.setSound(!item.hasSoundOn, for: item) }
+        }
         if let card = model.text(of: item.kind) {
             Button("Edit Text…") { model.editingText = card }
             if card.style == .timer {

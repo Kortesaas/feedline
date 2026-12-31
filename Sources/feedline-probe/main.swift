@@ -8,6 +8,8 @@ import ScreenCaptureKit
 let usage = """
 feedline-probe --list                      show the sources on this Mac
 feedline-probe --serve-syphon [--seconds n]  publish the test pattern over Syphon
+feedline-probe --serve-ndi [--seconds n] [--rate-hz n] [--speed n]  a flash and a beep over NDI
+feedline-probe --record <file> --source <n>|--sync|--ndi [--seconds n]  send to a pretend bridge and keep what it gets
 feedline-probe --simulate <n> [--seconds n]  run n pretend bridges on 127.0.0.1, ports 21001 and up
 feedline-probe <bridge> [options]          send a picture and print what the bridge reports
 feedline-probe --dry [options]             the same without sending
@@ -77,6 +79,37 @@ if first == "--simulate" {
     bridges.forEach { $0.unplug() }
     exit(0)
 }
+if first == "--serve-ndi" {
+    guard let test = NDITest(rate: number("--rate-hz") ?? 48_000, speed: number("--speed") ?? 1, volume: Float(number("--volume") ?? 0.5)) else { print("no NDI here"); exit(1) }
+    wait(seconds)
+    test.stop()
+    wait(0.2)
+    exit(0)
+}
+
+if first == "--record", let path = value("--record") {
+    FileManager.default.createFile(atPath: path, contents: nil)
+    let bridge = SimulatedBridge(name: "Recorder", controlPort: 21091, streamPort: 21091)
+    bridge.recording = FileHandle(forWritingAtPath: path)
+    try bridge.plugIn()
+    let test = has("--ndi") ? NDITest(rate: number("--rate-hz") ?? 48_000, speed: number("--speed") ?? 1) : nil
+    if has("--ndi") { wait(2) }
+    let kind: SourceKind = has("--ndi") ? (NDIRuntime.shared?.sources() ?? []).first { $0.contains("(\(NDITest.name))") }.map { .ndi(name: $0) } ?? .bars : .sync
+    let source = VideoSource.make(kind), output = try BridgeOutput(settings: .init(), port: 21091)
+    source.sendsSound = true
+    source.refresh()
+    output.show(source)
+    wait(2)
+    print("source:", kind == .bars ? "not found" : "found", " picture:", source.hasPicture, " sound:", source.hasSound, " level:", source.soundLevel.left, source.soundLevel.right)
+    output.start(host: "127.0.0.1")
+    wait(seconds)
+    print("source sound waits \(String(format: "%.0f", source.soundDelay)) ms, faults \(bridge.report.faults)")
+    output.stop(); test?.stop(); source.stop()
+    wait(0.5)
+    bridge.unplug()
+    exit(0)
+}
+
 let pattern = TestPattern()
 pattern.label = value("--label")
 

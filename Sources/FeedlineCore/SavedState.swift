@@ -6,7 +6,13 @@ public struct SavedState: Codable {
     public struct Source: Codable {
         /// The key is counted from 0. Without one it takes the next free one.
         public var id: UUID, name: String, kind: SourceKind, key: Int?
-        public init(id: UUID, name: String, kind: SourceKind, key: Int? = nil) { self.id = id; self.name = name; self.kind = kind; self.key = key }
+        /// Missing in shows from before there was sound. They stay silent, as they were.
+        public var sound: Bool?
+        /// In dB, 0 leaves the sound as it is.
+        public var volume: Double?
+        public init(id: UUID, name: String, kind: SourceKind, key: Int? = nil, sound: Bool? = nil, volume: Double? = nil) {
+            self.id = id; self.name = name; self.kind = kind; self.key = key; self.sound = sound; self.volume = volume
+        }
     }
 
     public struct Bridge: Codable {

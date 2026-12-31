@@ -369,7 +369,10 @@ struct SlotGrid: View {
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Color(white: 0.30)))
                 Text(item?.name ?? "").font(Look.body).foregroundStyle(isSelected ? Look.orange : Look.text).lineLimit(1)
                 Spacer(minLength: 0)
+                if let item, item.kind.isAudible, model.monitorDevice != nil { ListenKey(item: item) }
+                if let item, item.kind.carriesSound { SoundKey(item: item) }
             }
+            .frame(height: 18)
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { model.renaming = item }
@@ -384,6 +387,17 @@ struct SlotGrid: View {
         .modifier(Movable(library: library, item: item, key: index) { isOver in
             if isOver { target = index } else if target == index { target = nil }
         })
+        // On top of all that, so that moving the fader never drags the source.
+        .overlay {
+            if let item, item.kind.carriesSound {
+                GeometryReader { area in
+                    SoundFader(item: item)
+                        .frame(height: max(area.size.width * 9 / 16 - 12, 20))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(6)
+                }
+            }
+        }
     }
 
     /// Drag a source to put it on another key.

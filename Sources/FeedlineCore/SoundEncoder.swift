@@ -1,7 +1,7 @@
 import AudioToolbox
 import Foundation
 
-/// Turns 48 kHz mono sound into stereo AAC frames of 1024 samples.
+/// Turns 48 kHz stereo sound, left and right in turn, into AAC frames of 1024 samples.
 final class SoundEncoder {
     static let rate = 48_000.0, size = 1024
     typealias Generator = (_ time: UInt64, _ count: Int) -> [Float]?
@@ -62,10 +62,7 @@ final class SoundEncoder {
         fed += wanted
         let sound = generate(time, wanted) ?? []
         input = [Float](repeating: 0, count: wanted * 2)
-        for index in 0..<min(sound.count, wanted) {
-            input[index * 2] = sound[index]
-            input[index * 2 + 1] = sound[index]
-        }
+        for index in 0..<min(sound.count, wanted * 2) { input[index] = sound[index] }
         // Stays valid until the next call, because `input` isn't touched before.
         input.withUnsafeMutableBytes { bytes in
             list.pointee.mBuffers = AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(bytes.count), mData: bytes.baseAddress)

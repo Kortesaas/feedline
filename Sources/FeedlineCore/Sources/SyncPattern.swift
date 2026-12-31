@@ -60,11 +60,12 @@ public final class SyncPattern: VideoSource {
 
     public override func sound(at time: UInt64, count: Int) -> [Float]? {
         let start = Double(time % Self.second) / Double(Self.second)
-        return (0..<count).map { index in
+        return (0..<count).flatMap { index -> [Float] in
             let moment = (start + Double(index) / SoundEncoder.rate).truncatingRemainder(dividingBy: 1)
-            guard moment < Self.beep else { return 0 }
+            guard moment < Self.beep else { return [0, 0] }
             let edge = min(1, moment / 0.001, (Self.beep - moment) / 0.005)
-            return Float(sin(moment * Self.pitch * 2 * .pi) * 0.5 * edge)
+            let value = Float(sin(moment * Self.pitch * 2 * .pi) * 0.5 * edge)
+            return [value, value]
         }
     }
 

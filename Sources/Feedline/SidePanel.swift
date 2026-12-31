@@ -10,6 +10,7 @@ struct SidePanel: View {
         ScrollView {
             VStack(spacing: 22) {
                 BridgePalette()
+                if model.monitorDevice != nil { MonitorPalette() }
                 if let bridge = model.selected {
                     TabStrip(items: [(Tab.output, "Output"), (.setup, "Setup")], selection: $tab)
                     switch tab {

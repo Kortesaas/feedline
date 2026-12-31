@@ -10,9 +10,14 @@ public final class NDIRuntime {
     let destroyReceiver: ndi_destroy_fn
     let capture: ndi_receive_capture_fn
     let free: ndi_receive_free_fn
+    let freeAudio: ndi_receive_free_audio_fn?
     private let findSources: ndi_find_sources_fn
     private let finder: UnsafeMutableRawPointer
     private let lock = NSLock()
+
+    /// The library itself, for test tools.
+    public static var library: UnsafeMutableRawPointer? { shared?.library }
+    private let library: UnsafeMutableRawPointer
 
     private init?() {
         guard let library = Self.candidates().lazy.compactMap({ dlopen($0, RTLD_NOW | RTLD_LOCAL) }).first else { return nil }
@@ -26,12 +31,14 @@ public final class NDIRuntime {
               let free = load("NDIlib_recv_free_video_v2", ndi_receive_free_fn.self) else { return nil }
         var settings = ndi_find_settings(show_local: true, groups: nil, extra_ips: nil)
         guard let finder = createFinder(&settings) else { return nil }
+        self.library = library
         self.finder = finder
         self.findSources = findSources
         self.createReceiver = createReceiver
         self.destroyReceiver = destroyReceiver
         self.capture = capture
         self.free = free
+        freeAudio = load("NDIlib_recv_free_audio_v2", ndi_receive_free_audio_fn.self)
     }
 
     /// An installed runtime first, then the copies inside NDI Tools, Resolume, HeavyM and others.
@@ -59,6 +66,14 @@ public final class NDIRuntime {
 public final class NDISource: VideoSource {
     private let lock = NSLock()
     private var running = false
+    private let buffer = SoundBuffer()
+
+    public override var hasSound: Bool { sendsSound && buffer.isAlive() }
+    public override var soundLevel: SoundLevel { buffer.level() }
+    public override var soundDelay: Double { buffer.delay }
+    public override func sound(at time: UInt64, count: Int) -> [Float]? { sendsSound ? buffer.read(at: time, count: count) : nil }
+
+    public override func listen(at time: UInt64, count: Int) -> [Float]? { buffer.read(at: time, count: count, onlyListens: true) }
 
     public override func refresh() {
         guard let runtime = NDIRuntime.shared, case .ndi(let name) = kind, lock.withLock({
@@ -76,7 +91,7 @@ public final class NDISource: VideoSource {
         super.stop()
     }
 
-    private static func receive(_ name: String, _ runtime: NDIRuntime, source: () -> NDISource?) {
+    private static func receive(_ name: String, _ runtime: NDIRuntime, source: @escaping () -> NDISource?) {
         let receiver = name.withCString { name in
             "Feedline".withCString { own in
                 var settings = ndi_receive_settings(source: ndi_source(name: name, address: nil), color_format: 0,
@@ -85,7 +100,16 @@ public final class NDISource: VideoSource {
             }
         }
         guard let receiver else { source()?.stop(); return }
-        defer { runtime.destroyReceiver(receiver) }
+        // Sound has a thread of its own, so that a large picture never holds it up.
+        let quiet = DispatchSemaphore(value: 0)
+        let listener = Thread { listen(receiver, runtime, source); quiet.signal() }
+        listener.name = "Feedline NDI sound"
+        listener.qualityOfService = .userInteractive
+        listener.start()
+        defer {
+            quiet.wait()
+            runtime.destroyReceiver(receiver)
+        }
         var textures: [MTLTexture] = []
         var next = 0
         var silent = 0
@@ -110,6 +134,24 @@ public final class NDISource: VideoSource {
                                 withBytes: data, bytesPerRow: Int(video.stride))
                 runtime.free(receiver, &video)
                 source.publish(SourceFrame(color: texture, time: HostTime.now))
+            }
+        }
+    }
+
+    /// Sound is received even while it is switched off, so that the meter shows it.
+    private static func listen(_ receiver: UnsafeMutableRawPointer, _ runtime: NDIRuntime, _ source: () -> NDISource?) {
+        guard let free = runtime.freeAudio else { return }
+        while let source = source(), source.lock.withLock({ source.running }) {
+            autoreleasepool {
+                var audio = ndi_audio()
+                guard runtime.capture(receiver, nil, &audio, nil, 100) == 2 else { return }
+                let now = HostTime.now
+                defer { free(receiver, &audio) }
+                guard let left = audio.data, audio.channels > 0, audio.samples > 0, audio.stride >= audio.samples * 4 else { return }
+                // One channel goes to both sides. Of more than two, the first two are used.
+                let right = audio.channels > 1 ? left + Int(audio.stride) / 4 : left
+                source.buffer.volume = source.soundVolume
+                source.buffer.write(left: left, right: right, count: Int(audio.samples), rate: Double(audio.rate), at: now)
             }
         }
     }

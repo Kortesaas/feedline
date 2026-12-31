@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What is set up once and belongs to this Mac, laid out like the settings of ATEM Software Control.
 struct SettingsView: View {
-    enum Tab: String, CaseIterable { case general = "General", network = "Network", remote = "Remote" }
+    enum Tab: String, CaseIterable { case general = "General", sound = "Sound", network = "Network", remote = "Remote" }
     @Environment(AppModel.self) private var model
     @State var tab = Tab.general
 
@@ -32,6 +32,7 @@ struct SettingsView: View {
             Group {
                 switch tab {
                 case .general: GeneralSettings()
+                case .sound: SoundSettings()
                 case .network: NetworkSettings()
                 case .remote: RemoteSettings()
                 }
@@ -55,6 +56,18 @@ private struct GeneralSettings: View {
         SettingsSection(title: "Sources") {
             SettingsLine("Keys") {
                 Checkbox(title: "Allow the same source on several keys", isOn: Binding { model.allowsDuplicates } set: { model.allowsDuplicates = $0 })
+            }
+        }
+    }
+}
+
+private struct SoundSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        SettingsSection(title: "Monitoring") {
+            SettingsLine("Listen on") {
+                Dropdown(label: "Listen on", options: model.monitorDevices, selection: Binding { model.monitorDevice } set: { model.monitorDevice = $0 }).frame(width: 280)
             }
         }
     }

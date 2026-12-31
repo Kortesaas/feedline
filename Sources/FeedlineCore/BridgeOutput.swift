@@ -28,6 +28,8 @@ public final class BridgeOutput {
     private var mix = Ramp(value: 1)
     private var level = Ramp(value: 1)
     private var picture: SourceFrame?
+    /// What was heard at the end of the last piece of sound.
+    private var heard: Mix?
 
     private var stream: BridgeStream?
     private var host: String?
@@ -115,14 +117,52 @@ public final class BridgeOutput {
         }
     }
 
+    private typealias Mix = [(source: VideoSource, part: Float)]
+
     /// The sound of what is on air, faded together with the picture.
-    private func sound(at time: UInt64, count: Int) -> [Float]? {
-        let (from, to, mixing, loudness) = lock.withLock { (previous, source, mix.value(at: time), level.value(at: time)) }
+    func sound(at time: UInt64, count: Int) -> [Float]? {
+        let after = sources(at: time, count)
+        let before = lock.withLock { () -> Mix in
+            defer { heard = after }
+            return heard ?? after
+        }
+        return Self.blend(before, after, count) { $0.sound(at: time, count: count) }
+    }
+
+    /// The same sound for headphones, also while the bridge is off air.
+    public func listener() -> SoundReader {
+        var heard: Mix?
+        return { [weak self] time, count in
+            guard let self else { return nil }
+            let after = self.sources(at: time, count)
+            defer { heard = after }
+            return Self.blend(heard ?? after, after, count) { $0.kind.carriesSound && !$0.sendsSound ? nil : $0.listen(at: time, count: count) }
+        }
+    }
+
+    /// What is to be heard, and how loud, at the end of a piece of sound.
+    private func sources(at time: UInt64, _ count: Int) -> Mix {
+        let later = time + UInt64(Double(count) / SoundEncoder.rate * 1e9)
+        return lock.withLock {
+            let mixing = mix.value(at: later), loudness = level.value(at: later)
+            return [(previous, 1 - mixing), (source, mixing)].compactMap { source, part in source.map { (source: $0, part: part * loudness) } }
+        }
+    }
+
+    /// Every change is spread over one piece, about a fiftieth of a second, because a hard cut would click.
+    private static func blend(_ before: Mix, _ after: Mix, _ count: Int, _ read: (VideoSource) -> [Float]?) -> [Float]? {
+        func part(_ source: VideoSource, in list: Mix) -> Float { list.first { $0.source === source }?.part ?? 0 }
         var sum: [Float]?
-        for (source, part) in [(from, 1 - mixing), (to, mixing)] where part * loudness > 0 {
-            guard let sound = source?.sound(at: time, count: count) else { continue }
-            let old = sum ?? [Float](repeating: 0, count: count)
-            sum = zip(old, sound).map { $0 + $1 * part * loudness }
+        for source in after.map(\.source) + before.map(\.source).filter({ old in !after.contains { $0.source === old } }) {
+            let from = part(source, in: before), to = part(source, in: after)
+            guard from > 0 || to > 0, let sound = read(source), sound.count == count * 2 else { continue }
+            var total = sum ?? [Float](repeating: 0, count: count * 2)
+            for index in 0..<count {
+                let part = from + (to - from) * Float(index) / Float(count)
+                total[index * 2] += sound[index * 2] * part
+                total[index * 2 + 1] += sound[index * 2 + 1] * part
+            }
+            sum = total
         }
         return sum
     }
@@ -148,6 +188,7 @@ public final class BridgeOutput {
         let stream = lock.withLock { () -> BridgeStream? in
             defer { self.stream = nil }
             host = nil
+            heard = nil
             return self.stream
         }
         set(.off)

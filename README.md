@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/screens.png" alt="The Switcher page, and below it the multiview editor, the sources and the remote control in a browser" width="100%"></p>
 
-Feedline finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI outputs. Sound from your sources isn't sent yet.
+Feedline finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI outputs. NDI sources can bring their sound along.
 
 A source can be a display, a window, a second screen made just for the bridge, Resolume Arena or another program with Syphon, a camera, NDI, a picture or a test pattern. Every bridge has its own source, and you can cut or mix between sources while on air. A multiview puts several sources into one picture. You can also switch from a browser, a Stream Deck or Companion.
 
@@ -53,12 +53,22 @@ Bridges in the same network or VLAN show up by themselves. For any other bridge,
 | Extra Display | A second screen that isn't really there. Once you add it, macOS treats it like a connected display called "Feedline". Put a PowerPoint slide show or any window on it, and your own screen stays private. |
 | Syphon | Resolume Arena, HeavyM, MadMapper, and OBS with a Syphon plug-in |
 | Cameras | Webcams, capture cards and OBS Virtual Camera |
-| NDI | Needs a program on the Mac that comes with NDI, such as [NDI Tools](https://ndi.video/tools/), Resolume or HeavyM |
+| NDI | Needs a program on the Mac that comes with NDI, such as [NDI Tools](https://ndi.video/tools/), Resolume or HeavyM. With sound, see below |
 | Pictures | Your own images, for example a logo or a test pattern. Feedline keeps a copy, so you can move the original. |
 | Texts and countdowns | A text, a clock, a countdown to a time of day or a timer you start yourself |
 | Test patterns | Bars with a clock, grid, focus, checkerboard, ramps, grey steps and plain colours |
 | Sync | A flash and a beep once a second, to compare picture and sound |
 | Multiview | Several sources in one picture, see below |
+
+### Sound
+
+NDI sources send their sound along with the picture. On the **Sources** page, click the loudspeaker below a source to mute it, and click again to turn it back on. That counts for every bridge showing the source.
+
+The meter on the picture is also the fader. Drag it up or down to change the volume, and double-click it to go back to normal. The meter turns grey while the source is muted.
+
+The sound arrives about 70 ms after the picture, because it has to be encoded first. A multiview has no sound.
+
+To listen on this Mac, open the settings, click **Sound** and choose a device under **Listen on**. The Switcher then has a **Monitoring** panel with its own volume. You hear what the selected bridge gets. To hear a single source instead, click the headphones below it, which also works while it's muted. Listening never changes what goes to the bridges.
 
 ## Switching
 
@@ -126,7 +136,7 @@ What's on air gets a red frame. Under **Tally** you choose which bridge that ref
 
 ## Shows
 
-**File > Save Show As…** puts the whole setup into one file: sources, pictures, texts, multiviews and what each bridge shows. Open it on this or another Mac to continue there. Network and remote settings stay with the Mac.
+**File > Save Show As…** puts the whole setup into one file: sources, pictures, texts, multiviews and what each bridge shows. Open it on this or another Mac to continue there. Network, remote and monitoring settings stay with the Mac.
 
 ## If something fails
 
@@ -142,7 +152,7 @@ What's on air gets a red frame. Under **Tally** you choose which bridge that ref
 ## Limits
 
 - 1080p at 25, 30, 50, 59.94 or 60 frames per second.
-- No sound from your sources yet. Only the Sync pattern has sound.
+- Sound comes only from NDI sources and the Sync pattern, not yet from programs, windows, displays or cameras.
 - Made for a wired local network. Streaming over the internet isn't supported.
 - The Extra Display uses a private macOS interface, so a macOS update could break it.
 
@@ -160,7 +170,7 @@ macOS asks for permissions again after each new build, unless the app is signed 
 
 ## How it works
 
-Pictures are mixed on the GPU, encoded with x264 and sent over SRT with a very small buffer. The bridge only accepts a stream that has an audio track, so Feedline adds a silent one. The bridge's decoder is picky: of the encoder settings tried, Main profile with CABAC, one slice per frame and one reference frame came out clean. CAVLC, High profile and Apple's hardware encoder did not. The details are in [`VideoEncoder.swift`](Sources/FeedlineCore/VideoEncoder.swift).
+Pictures are mixed on the GPU, encoded with x264 and sent over SRT with a very small buffer. The bridge only accepts a stream that has an audio track, so Feedline adds a silent one when the source has no sound. The bridge's decoder is picky: of the encoder settings tried, Main profile with CABAC, one slice per frame and one reference frame came out clean. CAVLC, High profile and Apple's hardware encoder did not. The details are in [`VideoEncoder.swift`](Sources/FeedlineCore/VideoEncoder.swift).
 
 `feedline-probe` sends test pictures from the command line and prints what the bridge reports:
 

@@ -13,14 +13,24 @@ final class SourceItem: Identifiable {
     /// The place on the panel, counted from 0.
     var key: Int
     var hasPicture = false
+    /// Whether the source's own sound is sent along.
+    var hasSoundOn: Bool { didSet { source.sendsSound = hasSoundOn } }
+    /// The volume of that sound in dB. The lowest one is silence.
+    var volume: Double { didSet { source.soundVolume = Self.factor(volume) } }
+    static let volumes = -60.0...12.0
+    static func factor(_ decibels: Double) -> Float { decibels <= volumes.lowerBound ? 0 : Float(pow(10, min(decibels, volumes.upperBound) / 20)) }
     @ObservationIgnored let source: VideoSource
 
-    init(id: UUID = UUID(), name: String, kind: SourceKind, key: Int = 0, source shared: VideoSource? = nil) {
+    init(id: UUID = UUID(), name: String, kind: SourceKind, key: Int = 0, sound: Bool = false, volume: Double = 0, source shared: VideoSource? = nil) {
         self.key = key
         self.id = id
         self.name = name
         self.kind = kind
         source = shared ?? VideoSource.make(kind)
+        hasSoundOn = sound
+        source.sendsSound = sound
+        self.volume = volume
+        source.soundVolume = Self.factor(volume)
         hasPicture = shared?.hasPicture ?? false
     }
 }
@@ -78,6 +88,68 @@ final class AppModel {
     /// Normally a source has only one key. This belongs to the Mac, not to a show.
     var allowsDuplicates = UserDefaults.standard.bool(forKey: "allowsDuplicates") {
         didSet { UserDefaults.standard.set(allowsDuplicates, forKey: "allowsDuplicates") }
+    }
+
+    // MARK: Listening
+
+    @ObservationIgnored let monitor = SoundMonitor()
+    /// The device to listen on, or nil for none. Like its volume it belongs to this Mac, not to a show.
+    var monitorDevice = UserDefaults.standard.string(forKey: "monitorDevice") {
+        didSet {
+            UserDefaults.standard.set(monitorDevice, forKey: "monitorDevice")
+            if monitorDevice == nil { listening = nil }
+            monitor.use(monitorDevice)
+        }
+    }
+    /// The name of that device, for when it isn't connected.
+    private var monitorName = UserDefaults.standard.string(forKey: "monitorName") {
+        didSet { UserDefaults.standard.set(monitorName, forKey: "monitorName") }
+    }
+    /// In dB, like the volume of a source.
+    var monitorVolume = min(max(UserDefaults.standard.object(forKey: "monitorVolume") as? Double ?? 0, SourceItem.volumes.lowerBound), SourceItem.volumes.upperBound) {
+        didSet {
+            UserDefaults.standard.set(monitorVolume, forKey: "monitorVolume")
+            monitor.volume = SourceItem.factor(monitorVolume)
+        }
+    }
+    private(set) var soundDevices: [SoundDevice] = []
+    private(set) var isMonitorRunning = false
+    /// The source that is listened to, or nil for what the selected bridge sends.
+    var listening: UUID? { didSet { updateMonitor() } }
+    @ObservationIgnored private var heard: AnyObject?
+
+    /// The devices to choose from. One that isn't connected stays in the list.
+    var monitorDevices: [(String?, String)] {
+        var list: [(String?, String)] = [(nil, "Off"), (SoundDevice.system, "System Output")] + soundDevices.map { ($0.id, $0.name) }
+        if let monitorDevice, !list.contains(where: { $0.0 == monitorDevice }) { list.append((monitorDevice, "\(monitorName ?? "Device") (not connected)")) }
+        return list
+    }
+
+    /// Listens to one source, or to the selected bridge again.
+    func toggleListening(to item: SourceItem) { listening = listening == item.id ? nil : item.id }
+
+    /// Only a change starts something new, because that is faded.
+    private func updateMonitor() {
+        if let id = listening {
+            guard let item = sources.first(where: { $0.id == id && $0.kind.isAudible }) else { listening = nil; return }
+            let source = item.source
+            guard heard !== source else { return }
+            heard = source
+            monitor.listen { [weak source] in source?.listen(at: $0, count: $1) }
+        } else {
+            let output = selected?.output
+            guard heard !== output else { return }
+            heard = output
+            monitor.listen(to: output?.listener())
+        }
+    }
+
+    private func checkMonitor() {
+        monitor.check()
+        let devices = monitor.devices, isRunning = monitor.isRunning
+        if devices != soundDevices { soundDevices = devices }
+        if isRunning != isMonitorRunning { isMonitorRunning = isRunning }
+        if let name = devices.first(where: { $0.id == monitorDevice })?.name, name != monitorName { monitorName = name }
     }
 
     /// In use already, so it can't be added again.
@@ -162,6 +234,10 @@ final class AppModel {
             MainActor.assumeIsolated { self?.wokeUp() }
         }
         syncMultiviews()
+        monitor.volume = SourceItem.factor(monitorVolume)
+        monitor.use(monitorDevice)
+        monitor.check()
+        updateMonitor()
     }
 
     private func wokeUp() {
@@ -174,6 +250,7 @@ final class AppModel {
         write()
         isLoaded = false
         remote.server.stop()
+        monitor.use(nil)
         for bridge in bridges { bridge.output.stop() }
         for item in everything { item.source.stop() }
         Thread.sleep(forTimeInterval: 0.2)
@@ -184,6 +261,7 @@ final class AppModel {
         let adapters = NetworkAdapters.shared.list()
         if adapters != self.adapters { self.adapters = adapters }
         remote.update(adapters)
+        if seconds % 2 == 0 { checkMonitor() }
         sortOut()
         for item in everything {
             if seconds % 2 == 0 { item.source.refresh() }
@@ -448,6 +526,7 @@ final class AppModel {
         for item in everything { item.source.isLive = used.contains(ObjectIdentifier(item.source)) }
         syncMultiviews()
         updateRemotePictures()
+        updateMonitor()
         stayAwake(bridges.contains(where: \.isOn))
     }
 
@@ -557,8 +636,9 @@ final class AppModel {
     private var freeKey: Int? { (0..<Self.slots).first { source(at: $0) == nil } }
 
     /// The same source on several keys is received only once.
-    private func make(id: UUID = UUID(), name: String, kind: SourceKind, key: Int) -> SourceItem {
-        SourceItem(id: id, name: name, kind: kind, key: key, source: everything.first { $0.kind == kind }?.source)
+    private func make(id: UUID = UUID(), name: String, kind: SourceKind, key: Int, sound: Bool? = nil, volume: Double? = nil) -> SourceItem {
+        let shared = everything.first { $0.kind == kind }
+        return SourceItem(id: id, name: name, kind: kind, key: key, sound: shared?.hasSoundOn ?? sound ?? kind.carriesSound, volume: shared?.volume ?? volume ?? 0, source: shared?.source)
     }
 
     private func multiview(_ layout: MultiviewLayout) -> SourceItem { make(id: layout.id, name: layout.name, kind: .multiview(id: layout.id), key: -1) }
@@ -627,6 +707,21 @@ final class AppModel {
         save()
     }
 
+    /// Switches the sound of a source on or off, on every key it has.
+    func setSound(_ on: Bool, for item: SourceItem) {
+        guard item.kind.carriesSound else { return }
+        for other in sources where other.source === item.source { other.hasSoundOn = on }
+        save()
+    }
+
+    /// Sets the volume of a source, on every key it has. While a fader moves, nothing is saved yet.
+    func setVolume(_ decibels: Double, for item: SourceItem, isFinal: Bool = true) {
+        guard item.kind.carriesSound, decibels.isFinite else { return }
+        let value = min(max(decibels, SourceItem.volumes.lowerBound), SourceItem.volumes.upperBound)
+        for other in sources where other.source === item.source && other.volume != value { other.volume = value }
+        if isFinal { save() }
+    }
+
     /// Puts a source on another key. If that is in use, the two swap places.
     func move(_ id: UUID, to key: Int) {
         guard let item = sources.first(where: { $0.id == id }), item.key != key, (0..<Self.slots).contains(key) else { return }
@@ -673,7 +768,7 @@ final class AppModel {
         }) {
             let own = source.key.flatMap { (0..<Self.slots).contains($0) && self.source(at: $0) == nil ? $0 : nil }
             guard let key = own ?? freeKey, !sources.contains(where: { $0.id == source.id }) else { continue }
-            sources.append(make(id: source.id, name: source.name, kind: source.kind, key: key))
+            sources.append(make(id: source.id, name: source.name, kind: source.kind, key: key, sound: source.sound ?? false, volume: source.volume.map { min(max($0, SourceItem.volumes.lowerBound), SourceItem.volumes.upperBound) }))
         }
         sources.sort { $0.key < $1.key }
         multiviews = []
@@ -720,7 +815,8 @@ final class AppModel {
 
     private func save() {
         guard isLoaded else { return }
-        saved.sources = sources.map { .init(id: $0.id, name: $0.name, kind: $0.kind, key: $0.key) }
+        saved.sources = sources.map { .init(id: $0.id, name: $0.name, kind: $0.kind, key: $0.key, sound: $0.kind.carriesSound ? $0.hasSoundOn : nil,
+                                             volume: $0.kind.carriesSound && $0.volume != 0 ? $0.volume : nil) }
         for bridge in bridges {
             let memory = SavedState.Bridge(settings: bridge.settings, source: bridge.sourceID, fallback: bridge.fallbackID, multiview: bridge.multiviewID)
             saved.bridges[bridge.id] = memory
