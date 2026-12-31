@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1330 540" width="1330" height="540" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Example setup: at front of house a Mac with Feedline is connected to a network switch. A trunk leads to the switch on stage, where one Streaming Bridge shows Resolume Arena on an LED wall and another sends PowerPoint to a video switcher.</title>
+<defs>
+<linearGradient id="bar" x2="0" y2="1"><stop stop-color="#131313"/><stop offset="1" stop-color="#212121"/></linearGradient>
+<linearGradient id="off" x2="0" y2="1"><stop stop-color="#cccccc"/><stop offset="1" stop-color="#8c8c8c"/></linearGradient>
+<linearGradient id="one" x2="0" y2="1"><stop stop-color="#ffa565"/><stop offset="1" stop-color="#b9520f"/></linearGradient>
+<linearGradient id="two" x2="0" y2="1"><stop stop-color="#99d67a"/><stop offset="1" stop-color="#38851f"/></linearGradient>
+<radialGradient id="offc"><stop stop-color="#f5f5f5"/><stop offset="1" stop-color="#cccccc"/></radialGradient>
+<radialGradient id="onec"><stop stop-color="#ffb06e"/><stop offset="1" stop-color="#ed7a29"/></radialGradient>
+<radialGradient id="twoc"><stop stop-color="#8cf554"/><stop offset="1" stop-color="#4dc21f"/></radialGradient>
+<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+</defs>
+<rect width="1330" height="540" rx="14" fill="#282828"/>
+<path d="M0 52 V14 A14 14 0 0 1 14 0 H1316 A14 14 0 0 1 1330 14 V52 Z" fill="url(#bar)"/><rect y="52" width="1330" height="1.5" fill="#000"/>
+<text x="665.0" y="33" fill="#dcdcdc" font-size="20" font-weight="500" text-anchor="middle">Example setup</text>
+<g transform="translate(0 58)">
+<rect x="16" y="16" width="602" height="448" rx="12" fill="#232323" stroke="#121212" stroke-width="1.5"/>
+<text x="36" y="46" fill="#a0a0a0" font-size="18" font-weight="400" text-anchor="start">Front of house</text>
+<rect x="742" y="16" width="572" height="448" rx="12" fill="#232323" stroke="#121212" stroke-width="1.5"/>
+<text x="762" y="46" fill="#a0a0a0" font-size="18" font-weight="400" text-anchor="start">Stage</text>
+<rect x="32" y="64" width="394" height="382" rx="8" fill="#2c2c2c" stroke="#141414" stroke-width="1.5"/>
+<text x="48" y="91" fill="#a0a0a0" font-size="17" font-weight="400" text-anchor="start">Mac</text>
+<path d="M242 142 H258 V240 H280" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M242 262 H280" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M242 382 H258 V284 H280" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="46" y="106" width="196" height="72" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<rect x="59" y="122" width="40" height="40" rx="5" fill="#ed7a29" opacity="0.75" filter="url(#glow)"/>
+<rect x="57.5" y="120.5" width="43" height="43" rx="6" fill="#000"/><rect x="59" y="122" width="40" height="40" rx="4.5" fill="url(#one)"/><rect x="62" y="125" width="34" height="34" rx="3" fill="url(#onec)"/>
+<circle cx="79" cy="142" r="14.5" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+<text x="79" y="148" fill="#1c1c1c" font-size="16" font-weight="700" text-anchor="middle">1</text>
+<text x="112" y="139" fill="#dcdcdc" font-size="17" font-weight="600" text-anchor="start">Resolume</text>
+<text x="112" y="160" fill="#8c8c8c" font-size="15" font-weight="400" text-anchor="start">Syphon</text>
+<rect x="46" y="226" width="196" height="72" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<rect x="59" y="242" width="40" height="40" rx="5" fill="#5cdb29" opacity="0.75" filter="url(#glow)"/>
+<rect x="57.5" y="240.5" width="43" height="43" rx="6" fill="#000"/><rect x="59" y="242" width="40" height="40" rx="4.5" fill="url(#two)"/><rect x="62" y="245" width="34" height="34" rx="3" fill="url(#twoc)"/>
+<circle cx="79" cy="262" r="14.5" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+<text x="79" y="268" fill="#1c1c1c" font-size="16" font-weight="700" text-anchor="middle">2</text>
+<text x="112" y="259" fill="#dcdcdc" font-size="17" font-weight="600" text-anchor="start">PowerPoint</text>
+<text x="112" y="280" fill="#8c8c8c" font-size="15" font-weight="400" text-anchor="start">Extra Display</text>
+<rect x="46" y="346" width="196" height="72" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<rect x="57.5" y="360.5" width="43" height="43" rx="6" fill="#000"/><rect x="59" y="362" width="40" height="40" rx="4.5" fill="url(#off)"/><rect x="62" y="365" width="34" height="34" rx="3" fill="url(#offc)"/>
+<circle cx="79" cy="382" r="14.5" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+<text x="79" y="388" fill="#1c1c1c" font-size="16" font-weight="700" text-anchor="middle">3</text>
+<text x="112" y="379" fill="#dcdcdc" font-size="17" font-weight="600" text-anchor="start">Camera</text>
+<text x="112" y="400" fill="#8c8c8c" font-size="15" font-weight="400" text-anchor="start">USB</text>
+<rect x="280" y="192" width="130" height="140" rx="9" fill="#151515" stroke="#0c0c0c" stroke-width="1.5"/>
+<rect x="318" y="213" width="54" height="31" rx="4.5" fill="none" stroke="#e2e2e2" stroke-width="3.5"/>
+<rect x="316.5" y="250" width="16" height="10" rx="2.5" fill="#e2e2e2" stroke="none" stroke-width="0"/>
+<rect x="336.5" y="250" width="16" height="10" rx="2.5" fill="#ed7a29" stroke="none" stroke-width="0"/>
+<rect x="356.5" y="250" width="16" height="10" rx="2.5" fill="#e2e2e2" stroke="none" stroke-width="0"/>
+<text x="345" y="302" fill="#e2e2e2" font-size="21" font-weight="600" text-anchor="middle">Feedline</text>
+<path d="M410 256 H482" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 268 H482" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M542 346 V304" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="462" y="346" width="140" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="532.0" y="379.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Second PC</text>
+<text x="532.0" y="401.0" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">NDI</text>
+<path d="M602 262 H760" fill="none" stroke="#141414" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M602 262 H760" fill="none" stroke="#8a8a8a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M604 258.5 H758" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M604 265.5 H758" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="680" y="236" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Trunk</text>
+<text x="680" y="300" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">one cable</text>
+<rect x="482" y="220" width="120" height="84" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="542.0" y="253" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Switch</text>
+<rect x="497.0" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="512.5" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="528.0" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="543.5" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="559.0" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="574.5" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="760" y="220" width="120" height="84" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="820.0" y="253" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Switch</text>
+<rect x="775.0" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="790.5" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="806.0" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="821.5" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="837.0" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<rect x="852.5" y="269" width="11.5" height="14" rx="1.5" fill="#3d3d3d" stroke="#6d6d6d" stroke-width="1"/>
+<path d="M880 254 H906 V142 H932" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M880 270 H906 V382 H932" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="928" y="106" width="206" height="72" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<rect x="941" y="122" width="40" height="40" rx="5" fill="#ed7a29" opacity="0.75" filter="url(#glow)"/>
+<rect x="939.5" y="120.5" width="43" height="43" rx="6" fill="#000"/><rect x="941" y="122" width="40" height="40" rx="4.5" fill="url(#one)"/><rect x="944" y="125" width="34" height="34" rx="3" fill="url(#onec)"/>
+<circle cx="961" cy="142" r="14.5" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+<text x="961" y="148" fill="#1c1c1c" font-size="16" font-weight="700" text-anchor="middle">1</text>
+<text x="994" y="139" fill="#dcdcdc" font-size="17" font-weight="600" text-anchor="start">Bridge 1</text>
+<text x="994" y="160" fill="#8c8c8c" font-size="15" font-weight="400" text-anchor="start">ATEM Streaming</text>
+<rect x="928" y="346" width="206" height="72" rx="6" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<rect x="941" y="362" width="40" height="40" rx="5" fill="#5cdb29" opacity="0.75" filter="url(#glow)"/>
+<rect x="939.5" y="360.5" width="43" height="43" rx="6" fill="#000"/><rect x="941" y="362" width="40" height="40" rx="4.5" fill="url(#two)"/><rect x="944" y="365" width="34" height="34" rx="3" fill="url(#twoc)"/>
+<circle cx="961" cy="382" r="14.5" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+<text x="961" y="388" fill="#1c1c1c" font-size="16" font-weight="700" text-anchor="middle">2</text>
+<text x="994" y="379" fill="#dcdcdc" font-size="17" font-weight="600" text-anchor="start">Bridge 2</text>
+<text x="994" y="400" fill="#8c8c8c" font-size="15" font-weight="400" text-anchor="start">ATEM Streaming</text>
+<path d="M1134 142 H1188" fill="none" stroke="#ed7a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1134 382 H1188" fill="none" stroke="#5cdb29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1161" y="130" fill="#a0a0a0" font-size="14" font-weight="400" text-anchor="middle">HDMI</text>
+<text x="1161" y="370" fill="#a0a0a0" font-size="14" font-weight="400" text-anchor="middle">SDI</text>
+<rect x="1188" y="106" width="112" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="1244.0" y="148.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">LED wall</text>
+<rect x="1188" y="346" width="112" height="72" rx="7" fill="#1d1d1d" stroke="#0c0c0c" stroke-width="1.5"/>
+<text x="1244.0" y="379.0" fill="#e2e2e2" font-size="18" font-weight="600" text-anchor="middle">Switcher</text>
+<text x="1244.0" y="401.0" fill="#a0a0a0" font-size="15" font-weight="400" text-anchor="middle">video</text>
+</g></svg>

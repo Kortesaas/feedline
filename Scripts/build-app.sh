@@ -11,7 +11,10 @@ cp "$(swift build -c release --show-bin-path)/Feedline" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
 [[ -f Resources/Feedline.icns ]] || swift Scripts/make-icon.swift Resources/Feedline.icns
 cp Resources/Feedline.icns "$app/Contents/Resources/"
-cp LICENSE THIRD-PARTY.md "$app/Contents/Resources/" 2>/dev/null || true
+cp LICENSE THIRD-PARTY.md "$app/Contents/Resources/"
+licenses=$app/Contents/Resources/Licenses
+mkdir "$licenses"
+cp Sources/CSyphon/LICENSE.txt "$licenses/Syphon.txt"
 
 # Copies Homebrew libraries into the app and points the binaries at the copies.
 bundle() {
@@ -21,6 +24,7 @@ bundle() {
     name=${library:t}
     if [[ ! -f $app/Contents/Frameworks/$name ]]; then
       cp -L "$library" "$app/Contents/Frameworks/$name"
+      cp "${library:h:h}"/(COPYING|LICENSE|LICENSE.txt)(N[1]) "$licenses/${name%%.*}.txt"
       chmod u+w "$app/Contents/Frameworks/$name"
       install_name_tool -id "@rpath/$name" "$app/Contents/Frameworks/$name" 2>/dev/null
       bundle "$app/Contents/Frameworks/$name"
