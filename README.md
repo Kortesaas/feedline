@@ -12,8 +12,6 @@ A source can be a display, a window, a second screen made just for the bridge, R
 
 **[Download Feedline](https://github.com/Kortesaas/feedline/releases/latest)** for Macs with Apple silicon and macOS 15 or later. It's free and open source.
 
-> This page already describes version 0.2. The download is still 0.1, without multiviews, the browser remote, fallback and several other things. Until 0.2 is released you can [build it yourself](#build-it-yourself).
->
 > This is an early version. So far it has been tested on one Mac with one Streaming Bridge, so try it before you use it at a show.
 
 ## Example setup

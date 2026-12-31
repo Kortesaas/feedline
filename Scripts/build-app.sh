@@ -1,13 +1,15 @@
 #!/bin/zsh
-# Builds build/Feedline.app with everything it needs inside.
+# Builds build/Feedline.app, or the path given, with everything it needs inside.
 set -euo pipefail
 cd "${0:A:h}/.."
 
 swift build -c release --product Feedline
-app=build/Feedline.app
+app=${1:-build/Feedline.app}
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Feedline" "$app/Contents/MacOS/"
+# Debug symbols contain the folders of the Mac that built the app.
+strip -S "$app/Contents/MacOS/Feedline"
 cp Resources/Info.plist "$app/Contents/"
 [[ -f Resources/Feedline.icns ]] || swift Scripts/make-icon.swift Resources/Feedline.icns
 cp Resources/Feedline.icns "$app/Contents/Resources/"
