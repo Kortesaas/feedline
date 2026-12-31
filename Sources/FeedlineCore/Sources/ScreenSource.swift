@@ -104,7 +104,9 @@ public final class ScreenSource: VideoSource, @unchecked Sendable {
             guard type == .screen, let buffer = sample.imageBuffer,
                   let info = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
                   let status = info[.status] as? Int, status == SCFrameStatus.complete.rawValue else { return }
-            let shown = (info[.displayTime] as? UInt64).map(HostTime.nanoseconds) ?? HostTime.now
+            // The display time can lie a little ahead.
+            let now = HostTime.now
+            let shown = min((info[.displayTime] as? UInt64).map(HostTime.nanoseconds) ?? now, now)
             if let frame = GPU.frame(buffer, time: shown) { source?.publish(frame) }
         }
 

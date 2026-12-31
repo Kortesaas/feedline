@@ -14,17 +14,17 @@ Scripts/build-app.sh
 open build/Feedline.app
 ```
 
-macOS asks for access to the local network, and to the screen or cameras once you use them. After each new build it asks again, unless you sign with your own certificate by setting `FEEDLINE_SIGN_IDENTITY`.
+macOS asks for access to the local network, and to the screen or cameras once you use them. After each new build it asks again, unless the app is signed with a certificate. The script uses one called "Feedline Development" if you have it, or the one named in `FEEDLINE_SIGN_IDENTITY`.
 
 ## Sources
 
 | Source | Notes |
 |---|---|
 | Displays and windows | |
-| Extra Display | A second desktop that exists only on the bridge. Uses a private macOS interface, so a macOS update may break it. |
+| Extra Display | A second screen that exists only on the bridge, for example for a PowerPoint slide show. Appears in macOS as "Feedline". Uses a private macOS interface, so a macOS update may break it. |
 | Syphon | Resolume Arena, HeavyM, MadMapper, and OBS with a Syphon plug-in |
 | Cameras | Also capture cards and OBS Virtual Camera |
-| NDI | Needs the [NDI runtime](https://ndi.video/tools/) |
+| NDI | Uses the NDI library of an installed program, such as [NDI Tools](https://ndi.video/tools/), Resolume or HeavyM |
 
 ## Keys
 

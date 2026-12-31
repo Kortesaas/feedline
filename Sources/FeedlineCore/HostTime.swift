@@ -10,6 +10,12 @@ public enum HostTime {
 
     public static var now: UInt64 { nanoseconds(fromTicks: mach_absolute_time()) }
 
+    /// Milliseconds since `time`, or 0 if it is still to come.
+    public static func milliseconds(since time: UInt64) -> Double {
+        let now = now
+        return now > time ? Double(now - time) / 1e6 : 0
+    }
+
     public static func nanoseconds(fromTicks ticks: UInt64) -> UInt64 {
         let (high, low) = ticks.multipliedFullWidth(by: UInt64(timebase.numer))
         return UInt64(timebase.denom).dividingFullWidth((high, low)).quotient

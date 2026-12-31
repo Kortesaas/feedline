@@ -1,5 +1,5 @@
-// The small part of the NDI runtime interface Feedline uses. The runtime itself is loaded at run
-// time when it is installed. NDI is a registered trademark of Vizrt NDI AB.
+// The small part of the NDI runtime interface Feedline uses. The library itself is loaded at run
+// time from a program that has it. NDI is a registered trademark of Vizrt NDI AB.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

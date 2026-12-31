@@ -31,7 +31,9 @@ bundle() {
 bundle "$app/Contents/MacOS/Feedline"
 install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/Feedline" 2>/dev/null
 
-identity=${FEEDLINE_SIGN_IDENTITY:--}
+# A certificate, even a self-made one, lets macOS keep the app's permissions from build to build.
+own=$(security find-identity -p codesigning | awk '/"Feedline Development"/ { print $2; exit }')
+identity=${FEEDLINE_SIGN_IDENTITY:-${own:--}}
 for library in "$app"/Contents/Frameworks/*.dylib(N); do codesign --force --sign "$identity" "$library"; done
 codesign --force --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"

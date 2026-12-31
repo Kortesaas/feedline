@@ -115,7 +115,7 @@ final class Meter {
             guard frame.time > last else { return }
             last = frame.time
             fresh += 1
-            ages.append(Double(now - frame.time) / 1e6)
+            ages.append(HostTime.milliseconds(since: frame.time))
         }
     }
     func line() -> String {

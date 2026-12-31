@@ -2,7 +2,7 @@ import CSystem
 import Foundation
 import Metal
 
-/// The NDI runtime, when it is installed on this Mac.
+/// The NDI library. It can't be shipped with Feedline, but many video programs bring it along.
 public final class NDIRuntime {
     public static let shared = NDIRuntime()
 
@@ -15,10 +15,7 @@ public final class NDIRuntime {
     private let lock = NSLock()
 
     private init?() {
-        let environment = ProcessInfo.processInfo.environment
-        let folders = ["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5"].compactMap { environment[$0] }
-            + ["/usr/local/lib", "/Library/NDI SDK for Apple/lib/macOS"]
-        guard let library = folders.lazy.compactMap({ dlopen("\($0)/libndi.dylib", RTLD_NOW) }).first else { return nil }
+        guard let library = Self.candidates().lazy.compactMap({ dlopen($0, RTLD_NOW | RTLD_LOCAL) }).first else { return nil }
         func load<T>(_ name: String, _ type: T.Type) -> T? { dlsym(library, name).map { unsafeBitCast($0, to: type) } }
         guard let initialize = load("NDIlib_initialize", ndi_initialize_fn.self), initialize(),
               let createFinder = load("NDIlib_find_create_v2", ndi_find_create_fn.self),
@@ -35,6 +32,19 @@ public final class NDIRuntime {
         self.destroyReceiver = destroyReceiver
         self.capture = capture
         self.free = free
+    }
+
+    /// An installed runtime first, then the copies inside NDI Tools, Resolume, HeavyM and others.
+    private static func candidates() -> [String] {
+        let files = FileManager.default
+        let environment = ProcessInfo.processInfo.environment
+        let installed = (["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5"].compactMap { environment[$0] }
+            + ["/usr/local/lib", "/Library/NDI SDK for Apple/lib/macOS"]).map { "\($0)/libndi.dylib" }
+        let programs = ((try? files.contentsOfDirectory(atPath: "/Applications")) ?? [])
+            .sorted { ($0.hasPrefix("NDI") ? 0 : 1, $0) < ($1.hasPrefix("NDI") ? 0 : 1, $1) }
+        let inside = ["Contents/Frameworks/libndi.dylib", "libndi.dylib", "Contents/Frameworks/libndi_advanced.dylib"]
+        let bundled = inside.flatMap { path in programs.map { "/Applications/\($0)/\(path)" } }
+        return (installed + bundled).filter { files.fileExists(atPath: $0) }
     }
 
     public func sources() -> [String] {

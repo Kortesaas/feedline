@@ -16,6 +16,27 @@ enum Look {
     static let body = Font.system(size: 12)
 }
 
+/// The app icon as a line drawing, with the name beside it.
+struct Logo: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(spacing: 2.5) {
+                RoundedRectangle(cornerRadius: 2.5).strokeBorder(Look.title, lineWidth: 1.8).frame(height: 14)
+                HStack(spacing: 2.5) {
+                    ForEach(0..<3, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 1.5).fill(index == 1 ? Look.orange : Look.title)
+                    }
+                }
+                .frame(height: 5)
+            }
+            .frame(width: 25)
+            Text("Feedline").font(.system(size: 18, weight: .medium)).tracking(0.3).foregroundStyle(Look.title)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Feedline")
+    }
+}
+
 /// A back-lit panel button.
 struct Keycap: View {
     enum Light { case empty, off, white, red, green, yellow }

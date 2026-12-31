@@ -4,11 +4,18 @@ import Foundation
 /// Keeps the output tick just behind the moment new source frames arrive, so a frame never sits
 /// waiting for the next tick. It moves a little at a time, which keeps the output rate steady.
 public struct PhaseLock {
-    public var margin: Int64 = 1_000_000
+    /// How long after the usual arrival time the tick comes. Sources that deliver unevenly, such
+    /// as NDI, get more, because a frame that just misses its tick is never shown.
+    public var margin: Int64 {
+        // Beyond a quarter frame the source has no rhythm to follow, and waiting would only add delay.
+        1_000_000 + (lateness < Double(period) / 4 ? Int64(lateness) : 0)
+    }
     public var maximumStep: Int64 = 150_000
     private let period: Int64
     private var error = 0.0
     private var hasError = false
+    /// 97 of 100 frames arrive no later than this after the usual time.
+    private var lateness = 0.0
 
     public init(period: UInt64) { self.period = Int64(period) }
 
@@ -26,6 +33,7 @@ public struct PhaseLock {
         if change > Double(period) / 2 { change -= Double(period) }
         if change < -Double(period) / 2 { change += Double(period) }
         error += change * 0.08
+        lateness = max(0, lateness + (change > lateness ? 97_000 : -3_000))
     }
 
     /// How far to move the next tick.
@@ -36,7 +44,7 @@ public struct PhaseLock {
         return step
     }
 
-    public mutating func reset() { hasError = false; error = 0 }
+    public mutating func reset() { hasError = false; error = 0; lateness = 0 }
 }
 
 /// Calls back once per output frame from a real-time thread.

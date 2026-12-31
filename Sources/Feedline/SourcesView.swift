@@ -49,6 +49,7 @@ final class Library {
     var items: [Group: [LibraryItem]] = [:]
     var needsScreenAccess = false
     var needsCameraAccess = false
+    var hasAskedForScreen = false
     private(set) var selected: LibraryItem?
     private(set) var preview: VideoSource?
 
@@ -63,6 +64,12 @@ final class Library {
         preview?.refresh()
     }
 
+    /// NDI names look like "MACHINE.LOCAL (Program - Output)".
+    private static func shortName(_ name: String) -> String {
+        guard let open = name.firstIndex(of: "("), name.hasSuffix(")") else { return name }
+        return String(name[name.index(after: open)...].dropLast())
+    }
+
     func reload() async {
         var found: [Group: [LibraryItem]] = [.patterns: [LibraryItem(kind: .bars, name: "Bars")]]
         found[.syphon] = SyphonSource.servers().map {
@@ -70,7 +77,7 @@ final class Library {
         }
         needsCameraAccess = AVCaptureDevice.authorizationStatus(for: .video) != .authorized
         if !needsCameraAccess { found[.cameras] = CameraSource.devices().map { LibraryItem(kind: .camera(id: $0.uniqueID), name: $0.localizedName) } }
-        found[.ndi] = (NDIRuntime.shared?.sources() ?? []).map { LibraryItem(kind: .ndi(name: $0), name: $0) }
+        found[.ndi] = (NDIRuntime.shared?.sources() ?? []).map { LibraryItem(kind: .ndi(name: $0), name: Self.shortName($0)) }
         needsScreenAccess = !CGPreflightScreenCaptureAccess()
         if !needsScreenAccess, let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) {
             found[.screens] = content.displays.filter { CGDisplayVendorNumber($0.displayID) != ExtraDisplay.vendor }.map { display in
@@ -145,7 +152,7 @@ struct LibraryView: View {
             } else if group == .cameras && library.needsCameraAccess {
                 Button("Allow Cameras…") { allowCamera() }.buttonStyle(TextKeyStyle()).padding(.leading, 35).padding(.vertical, 4)
             } else if group == .ndi && NDIRuntime.shared == nil {
-                Text("Runtime not installed").font(.system(size: 11)).foregroundStyle(Look.dim).padding(.leading, 37).frame(height: 22)
+                Text("No program with NDI found").font(.system(size: 11)).foregroundStyle(Look.dim).padding(.leading, 37).frame(height: 22)
             }
             ForEach(library.items[group] ?? []) { item in row(item) }
         }
@@ -174,8 +181,12 @@ struct LibraryView: View {
     }
 
     private func allowScreen() {
-        if !CGRequestScreenCaptureAccess() {
+        // The first request brings up the macOS prompt, which System Settings would cover.
+        if library.hasAskedForScreen {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        } else {
+            library.hasAskedForScreen = true
+            CGRequestScreenCaptureAccess()
         }
     }
 

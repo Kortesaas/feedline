@@ -37,6 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        // An empty toolbar makes the title bar as tall as ours, which centres the window buttons in it.
+        for window in NSApp.windows where window.canBecomeMain {
+            window.toolbar = NSToolbar()
+            window.toolbarStyle = .unified
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

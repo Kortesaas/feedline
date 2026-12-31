@@ -70,7 +70,7 @@ public final class BridgeStream {
         let origin = frame.sourceTime ?? frame.time
         if origin > lastSourceTime {
             lastSourceTime = origin
-            delays.append(Double(HostTime.now - origin) / 1e6)
+            delays.append(HostTime.milliseconds(since: origin))
         }
         lock.unlock()
         onFrameSent?(frame)

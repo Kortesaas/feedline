@@ -12,12 +12,9 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Feedline").font(.system(size: 23, weight: .light)).foregroundStyle(Look.title)
-                Spacer()
-            }
-            .padding(.leading, 86)
-            .frame(height: 56)
+            Logo()
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
             .background(LinearGradient(colors: [Color(white: 0.075), Color(white: 0.13)], startPoint: .top, endPoint: .bottom))
             Rectangle().fill(.black).frame(height: 1)
             Group {

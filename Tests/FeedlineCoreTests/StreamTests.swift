@@ -82,6 +82,34 @@ import Testing
         #expect(abs(wrapped - lock.margin) < 400_000)
     }
 
+    /// Frames that arrive up to 3 ms early or late still have to be shown, one per tick.
+    @Test(arguments: 0..<20) func unevenSourceLosesFewFrames(run: Int) {
+        let period: UInt64 = 16_666_667
+        var lock = PhaseLock(period: period)
+        var random = SystemRandomNumberGenerator()
+        var tick: UInt64 = 1_000_000_000
+        var arrivals = (0..<4000).map { 1_004_000_000 + UInt64($0) * period + UInt64.random(in: 0...6_000_000, using: &random) }[...]
+        var missed = 0
+        for count in 0..<3800 {
+            var fresh = 0
+            while let next = arrivals.first, next <= tick {
+                lock.arrival(next, nextTick: tick)
+                arrivals.removeFirst()
+                fresh += 1
+            }
+            if count > 1000 && fresh == 0 { missed += 1 }
+            tick = UInt64(Int64(tick + period) + lock.step())
+        }
+        #expect(missed < 2800 / 20)
+        #expect(lock.margin < 7_000_000)
+    }
+
+    /// macOS stamps screen pictures with the time they will be shown.
+    @Test func timesAheadAreNotNegative() {
+        #expect(HostTime.milliseconds(since: HostTime.now + 5_000_000) == 0)
+        #expect(HostTime.milliseconds(since: HostTime.now - 5_000_000) >= 5)
+    }
+
     @Test func rampReachesItsEnd() {
         let ramp = Ramp(from: 0, to: 1, duration: 0.5)
         #expect(ramp.value(at: HostTime.now + 1_000_000_000) == 1)
