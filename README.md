@@ -1,8 +1,12 @@
-<p align="center"><img src="docs/switcher.png" alt="Feedline sending one of seven sources to a Streaming Bridge" width="100%"></p>
+<p align="center"><img src="docs/logo.png" alt="" width="128"></p>
 
-# Feedline
+<h1 align="center">Feedline</h1>
 
-Feedline is a Mac app that sends video to ATEM Streaming Bridges over the network. It finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI outputs. Sound from your sources isn't sent yet.
+<p align="center">Feedline is a Mac app that sends video to ATEM Streaming Bridges over the network.</p>
+
+<p align="center"><img src="docs/screens.png" alt="The Switcher page, and below it the multiview editor, the sources and the remote control in a browser" width="100%"></p>
+
+Feedline finds the bridges, you pick a source and press ON AIR. The picture comes out of the bridge's HDMI and SDI outputs. Sound from your sources isn't sent yet.
 
 A source can be a display, a window, a second screen made just for the bridge, Resolume Arena or another program with Syphon, a camera, NDI, a picture or a test pattern. Every bridge has its own source, and you can cut or mix between sources while on air. A multiview puts several sources into one picture. You can also switch from a browser, a Stream Deck or Companion.
 
